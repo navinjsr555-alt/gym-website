@@ -34,7 +34,7 @@ gym_erp/
 │   ├── attendance/          # Attendance check-in/out desk, QR PNG endpoint
 │   ├── billing/             # Payment, atomic approve/reject services, UPI QR & receipt views
 │   ├── store/               # Category, Product, ProductVariant, StockMovement, Cart, Order
-│   └── dashboard/           # Role-aware KPIs, automation JSON APIs, seed_gym_erp command
+│   └── dashboard/           # Role-aware KPIs, GymSettings, automation JSON APIs
 ├── templates/               # Tailwind CSS + Flowbite CDN responsive templates (dark sidebar)
 ├── static/css/app.css       # Print stylesheet & subtle overrides
 └── media/                   # Uploaded product images & payment screenshots (gitignored)
@@ -58,13 +58,11 @@ pip install -r requirements.txt
 cp .env.example .env
 # Edit .env and set a strong SECRET_KEY
 
-# Run migrations
+# Run migrations (starts completely empty — no dummy/seed data)
 python manage.py migrate
 
-# Seed sample plans, users, members, payments, attendance & supplement inventory
-python manage.py seed_gym_erp --members 40
-# For load-testing with 350 members:
-# python manage.py seed_gym_erp --members 350
+# Create the real Owner / Admin account
+python manage.py createsuperuser
 
 # Collect static assets
 python manage.py collectstatic --noinput
@@ -75,12 +73,12 @@ python manage.py runserver
 
 Visit `http://127.0.0.1:8000/`.
 
-### Admin & Demo Credentials
-The public login page does **not** display any credentials. Create your production owner account with:
+### Admin Account Setup
+This project ships with **no pre-seeded accounts, fixtures, or dummy data**. The public login page does not display any credentials. Always create the owner account with:
 ```bash
 python manage.py createsuperuser
 ```
-For local/staging testing only, `seed_gym_erp` ensures `admin` / `staff` / `member` exist — **change their passwords or delete unused test accounts before live client handover.**
+After signing in, configure Akash Fitness branding, UPI ID, real QR image, and one-time admission fee under **Gym & QR Settings** (`/settings/`), then add membership plans (`/members/plans/`), store categories (via `/django-admin/store/category/`), and products (`/store/inventory/`).
 
 ---
 
@@ -168,6 +166,27 @@ Serve `MEDIA_ROOT` via Nginx or configure S3/Supabase Storage (`django-storages`
 - [ ] Update gym branding in `.env` (`GYM_NAME`, `GYM_PHONE`, `GYM_EMAIL`, `GYM_ADDRESS`, `GYM_UPI_ID`, `GYM_UPI_NAME`, `CURRENCY_SYMBOL`).
 - [ ] Configure real SMTP credentials (`EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`) for password reset emails.
 - [ ] Connect production `DATABASE_URL` (Supabase PostgreSQL) and run `python manage.py migrate`.
-- [ ] Create real owner account via `createsuperuser` and remove demo accounts (`admin`, `staff`, `member`).
+- [ ] Create real owner account via `createsuperuser` and flush any staging test data before launch.
+- [ ] Configure branding, UPI ID, and real QR code image in `/settings/` (**Gym & QR Settings**).
 - [ ] Verify automated backup schedule for both database and `media/` uploads.
 - [ ] Configure persistent object storage (S3 / Supabase Storage) if deploying on a stateless PaaS (Render/Railway/Fly.io).
+
+---
+
+## 7. Flushing / Resetting Existing Test Data
+
+To wipe all test rows from an already-populated database and start fresh:
+
+### Option A — Local SQLite
+```bash
+rm -f db.sqlite3
+python manage.py migrate
+python manage.py createsuperuser
+```
+
+### Option B — Supabase PostgreSQL (preserves schema & migrations)
+```bash
+python manage.py flush --no-input
+python manage.py createsuperuser
+```
+Optionally remove any old test payment screenshots under `media/payment_screenshots/` while keeping `media/branding/akash_fitness_qr.jpg` (if you want to reuse the uploaded QR).

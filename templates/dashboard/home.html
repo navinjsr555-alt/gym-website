@@ -106,7 +106,7 @@
         <span class="shrink-0 text-sm font-bold text-indigo-700">{{ CURRENCY }}{{ p.amount|floatformat:0|intcomma }}</span>
       </li>
       {% empty %}
-      <li class="px-5 py-8 text-center text-xs text-slate-400">All QR renewals are verified!</li>
+      <li class="px-5 py-8 text-center text-xs text-slate-400">No pending QR approvals.</li>
       {% endfor %}
     </ul>
   </section>
@@ -163,7 +163,7 @@
         </span>
       </li>
       {% empty %}
-      <li class="px-5 py-8 text-center text-xs text-slate-400">All products are healthy in stock.</li>
+      <li class="px-5 py-8 text-center text-xs text-slate-400">No low-stock items.</li>
       {% endfor %}
     </ul>
   </section>

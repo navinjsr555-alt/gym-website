@@ -83,7 +83,7 @@
   </div>
   {% empty %}
   <div class="col-span-full rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center text-sm text-slate-400">
-    No supplements matched your search.
+    {% if q or selected_category %}No supplements matched your search.{% else %}No supplements in the catalog yet.{% endif %}
   </div>
   {% endfor %}
 </div>

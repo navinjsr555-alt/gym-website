@@ -84,3 +84,53 @@ class CoreERPIntegrationTests(TestCase):
         xlsx_res = self.client.get(reverse("members:export_xlsx"))
         self.assertEqual(xlsx_res.status_code, 200)
         self.assertIn("spreadsheetml", xlsx_res["Content-Type"])
+
+
+class EmptyDatabaseSmokeTests(TestCase):
+    """Ensure login and every core ERP view work cleanly with 0 domain records."""
+
+    def test_login_and_dashboard_work_with_empty_database(self):
+        # Unauthenticated login page works with zero users in DB
+        login_res = self.client.get(reverse("accounts:login"))
+        self.assertEqual(login_res.status_code, 200)
+        self.assertContains(login_res, "Akash Fitness")
+
+        # Create only an admin superuser (no members, plans, payments, orders, categories, products)
+        admin = User.objects.create_superuser(
+            username="owner_clean",
+            email="owner@localhost",
+            password="StrongPassword123!",
+        )
+        self.client.force_login(admin)
+
+        dash_res = self.client.get(reverse("dashboard:home"))
+        self.assertEqual(dash_res.status_code, 200)
+        kpis = dash_res.context["kpis"]
+        self.assertEqual(kpis["active_members"], 0)
+        self.assertEqual(kpis["expiring_soon"], 0)
+        self.assertEqual(kpis["expired_members"], 0)
+        self.assertEqual(kpis["monthly_revenue"], 0)
+        self.assertEqual(kpis["pending_qr_approvals"], 0)
+        self.assertEqual(kpis["pending_orders"], 0)
+        self.assertEqual(kpis["low_stock_items"], 0)
+        self.assertEqual(kpis["today_checkins"], 0)
+        self.assertContains(dash_res, "No pending QR approvals.")
+        self.assertContains(dash_res, "No low-stock items.")
+
+        for route_name in (
+            "members:list",
+            "members:plans",
+            "attendance:desk",
+            "billing:list",
+            "billing:approval_queue",
+            "store:catalog",
+            "store:cart",
+            "store:orders",
+            "store:inventory",
+            "dashboard:settings",
+            "dashboard:export_daily_csv",
+            "dashboard:api_summary",
+            "dashboard:api_expiring",
+        ):
+            res = self.client.get(reverse(route_name))
+            self.assertEqual(res.status_code, 200, f"Empty DB {route_name} returned {res.status_code}")

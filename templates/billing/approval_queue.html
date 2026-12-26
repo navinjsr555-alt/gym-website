@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}QR Approval Queue{% endblock %}
+{% block page_title %}QR Renewal Approval Queue{% endblock %}
+{% block content %}
+<div class="mb-6 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 text-xs text-indigo-900">
+  Payments submitted via QR/UTR are <strong>never auto-activated</strong>. Each request stays <strong>Pending Verification</strong> while the member's expiry remains unchanged. Clicking <strong>Approve</strong> runs inside <code class="font-mono font-semibold">transaction.atomic</code> with row locking, activates/extends membership by the plan duration (e.g. +30 days for Monthly), and logs your user ID &amp; approval timestamp in PostgreSQL.
+</div>
+
+<div class="space-y-4 mb-10">
+  {% for p in pending_payments %}
+  <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+    <div class="flex flex-col sm:flex-row sm:items-start gap-4">
+      {% if p.screenshot %}
+      <a href="{{ p.screenshot.url }}" target="_blank" class="shrink-0">
+        <img src="{{ p.screenshot.url }}" alt="Payment proof" class="h-24 w-24 rounded-xl border border-slate-200 object-cover hover:opacity-90">
+      </a>
+      {% else %}
+      <div class="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-[10px] font-semibold text-slate-400 text-center p-2">
+        No Screenshot
+      </div>
+      {% endif %}
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="font-mono text-xs font-bold text-indigo-700">{{ p.receipt_number }}</span>
+          <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">Pending Verification</span>
+          <span class="text-xs text-slate-400">{{ p.created_at|date:"d M Y, h:i A" }}</span>
+        </div>
+        <h3 class="mt-1 text-base font-extrabold text-slate-900">{{ p.member.full_name }} <span class="font-mono text-xs font-medium text-slate-500">({{ p.member.member_id }})</span></h3>
+        <p class="mt-0.5 text-sm text-slate-700">
+          {{ p.get_payment_type_display }} · Plan: <span class="font-semibold">{{ p.plan.name|default:"—" }}</span> (+{{ p.plan.duration_days|default:0 }} days) ·
+          Amount: <span class="font-extrabold text-slate-900">{{ CURRENCY }}{{ p.amount|floatformat:2|intcomma }}</span>
+          {% if p.is_partial_amount %}<span class="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-900">Partial/Test — Standard: {{ CURRENCY }}{{ p.expected_total|floatformat:2|intcomma }}</span>{% elif p.admission_fee > 0 %}<span class="text-xs text-indigo-700 font-semibold">({{ CURRENCY }}{{ p.plan_amount|floatformat:0|intcomma }} + {{ CURRENCY }}{{ p.admission_fee|floatformat:0|intcomma }} admission)</span>{% endif %}
+        </p>
+        <p class="mt-1 text-xs text-slate-600">
+          UTR / Reference: <span class="font-mono font-bold text-slate-900 bg-slate-100 px-1.5 py-0.5 rounded">{{ p.utr_reference|default:"Not provided" }}</span>
+          · Current Expiry: <span class="font-semibold">{{ p.member.expiry_date|date:"d M Y"|default:"Inactive / Not set" }}</span>
+          · On Approval: <span class="font-semibold text-emerald-700">{% if p.payment_type == 'NEW' %}Activates{% else %}Extends{% endif %} +{{ p.plan.duration_days|default:30 }} days</span>
+        </p>
+        {% if p.notes %}<p class="mt-1 text-xs italic text-slate-500">"{{ p.notes }}"</p>{% endif %}
+      </div>
+    </div>
+
+    <div class="flex flex-col sm:flex-row lg:flex-col gap-2 shrink-0 lg:w-56">
+      <form method="post" action="{% url 'billing:approve' p.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700">
+          ✓ Approve &amp; Extend Expiry
+        </button>
+      </form>
+      <form method="post" action="{% url 'billing:reject' p.pk %}" class="flex gap-1.5">
+        {% csrf_token %}
+        <input type="text" name="reason" placeholder="Reason..." class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
+        <button type="submit" class="rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100">Reject</button>
+      </form>
+    </div>
+  </div>
+  {% empty %}
+  <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
+    <p class="text-sm font-semibold text-slate-700">All caught up!</p>
+    <p class="mt-1 text-xs text-slate-500">There are no pending QR renewal requests awaiting verification.</p>
+  </div>
+  {% endfor %}
+</div>
+
+<section class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+  <div class="border-b border-slate-200 px-6 py-4">
+    <h2 class="text-sm font-bold text-slate-900">Recently Reviewed</h2>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="w-full text-left text-xs">
+      <thead class="bg-slate-50 uppercase tracking-wider text-slate-500">
+        <tr>
+          <th class="px-5 py-3">Receipt</th>
+          <th class="px-5 py-3">Member &amp; Type</th>
+          <th class="px-5 py-3">Amount</th>
+          <th class="px-5 py-3">Status</th>
+          <th class="px-5 py-3">Verified By</th>
+          <th class="px-5 py-3">Approved / Reviewed At</th>
+          <th class="px-5 py-3">Activated / Extended To</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for p in recently_reviewed %}
+        <tr>
+          <td class="px-5 py-3 font-mono font-semibold text-slate-800"><a href="{% url 'billing:receipt' p.pk %}" class="hover:underline">{{ p.receipt_number }}</a></td>
+          <td class="px-5 py-3">
+            <p class="font-semibold text-slate-900">{{ p.member.full_name }}</p>
+            <p class="text-[11px] text-slate-500">{{ p.get_payment_type_display }}{% if p.plan %} · {{ p.plan.name }}{% endif %}</p>
+          </td>
+          <td class="px-5 py-3 font-bold">{{ CURRENCY }}{{ p.amount|floatformat:2|intcomma }}</td>
+          <td class="px-5 py-3"><span class="rounded-full px-2 py-0.5 font-semibold {% if p.status == 'APPROVED' %}bg-emerald-50 text-emerald-700{% else %}bg-rose-50 text-rose-700{% endif %}">{{ p.get_status_display }}</span></td>
+          <td class="px-5 py-3 text-slate-700 font-medium">{{ p.verified_by.username|default:"—" }}</td>
+          <td class="px-5 py-3 text-slate-500 whitespace-nowrap">{{ p.verified_at|date:"d M Y, h:i A"|default:"—" }}</td>
+          <td class="px-5 py-3 text-slate-700 font-semibold">{{ p.applied_expiry_date|date:"d M Y"|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="px-5 py-8 text-center text-slate-400">No reviewed transactions yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

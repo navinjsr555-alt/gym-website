@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Payments & Fees{% endblock %}
+{% block page_title %}Payments &amp; Fee Records{% endblock %}
+{% block header_actions %}
+  {% if user.is_admin_role %}
+  <a href="{% url 'billing:approval_queue' %}" class="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100">
+    QR Approvals ({{ summary.pending_count }})
+  </a>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+  <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">This Month Revenue</p>
+    <p class="mt-1.5 text-2xl font-extrabold text-slate-900">{{ CURRENCY }}{{ summary.month_revenue|floatformat:0|intcomma }}</p>
+  </div>
+  <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Approved Payments</p>
+    <p class="mt-1.5 text-2xl font-extrabold text-emerald-700">{{ summary.approved_count }}</p>
+  </div>
+  <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Pending QR Approvals</p>
+    <p class="mt-1.5 text-2xl font-extrabold text-amber-600">{{ summary.pending_count }}</p>
+  </div>
+</div>
+
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+  <!-- Record Payment Form -->
+  <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm self-start">
+    <h2 class="text-sm font-bold text-slate-900 mb-1">Record Payment / Admission / Renewal</h2>
+    <p class="text-xs text-slate-500 mb-3">
+      New Admissions automatically add the one-time <strong>{{ CURRENCY }}{{ default_admission_fee|floatformat:0|intcomma }} admission fee</strong> (e.g. Monthly {{ CURRENCY }}1,000 + Admission {{ CURRENCY }}{{ default_admission_fee|floatformat:0|intcomma }} = <strong>{{ CURRENCY }}2,000</strong>). Renewals charge only the plan fee ({{ CURRENCY }}1,000).
+      UPI/QR payments submitted by staff are <strong>NOT auto-activated</strong> and remain <strong>Pending Verification</strong> until Admin approval.
+    </p>
+    <div id="desk-breakdown" class="mb-4 rounded-xl border border-indigo-100 bg-indigo-50/70 px-3.5 py-2.5 text-xs text-indigo-900 hidden"></div>
+    <form method="post" enctype="multipart/form-data" class="space-y-3">
+      {% csrf_token %}
+      {% for field in form %}
+      <div>
+        <label class="mb-1 block text-xs font-semibold text-slate-700">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<p class="mt-0.5 text-[11px] text-slate-400">{{ field.help_text }}</p>{% endif %}
+        {% if field.errors %}<p class="mt-1 text-xs text-rose-600">{{ field.errors.0 }}</p>{% endif %}
+      </div>
+      {% endfor %}
+      <button type="submit" class="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">Save Payment</button>
+    </form>
+  </div>
+
+  <!-- Payment Ledger -->
+  <div class="xl:col-span-2 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+    <div class="border-b border-slate-200 p-4">
+      <form method="get" class="flex flex-col sm:flex-row gap-2">
+        <input type="text" name="q" value="{{ q }}" placeholder="Search receipt, UTR, member..." class="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+        <select name="status" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+          <option value="">All Status</option>
+          <option value="APPROVED" {% if status_filter == 'APPROVED' %}selected{% endif %}>Approved</option>
+          <option value="PENDING" {% if status_filter == 'PENDING' %}selected{% endif %}>Pending</option>
+          <option value="REJECTED" {% if status_filter == 'REJECTED' %}selected{% endif %}>Rejected</option>
+        </select>
+        <select name="method" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+          <option value="">All Methods</option>
+          <option value="UPI_QR" {% if method_filter == 'UPI_QR' %}selected{% endif %}>UPI / QR</option>
+          <option value="CASH" {% if method_filter == 'CASH' %}selected{% endif %}>Cash</option>
+          <option value="CARD" {% if method_filter == 'CARD' %}selected{% endif %}>Card</option>
+          <option value="BANK_TRANSFER" {% if method_filter == 'BANK_TRANSFER' %}selected{% endif %}>Bank Transfer</option>
+        </select>
+        <button type="submit" class="rounded-lg bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white">Filter</button>
+      </form>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+          <tr>
+            <th class="px-5 py-3">Receipt / Date</th>
+            <th class="px-5 py-3">Member &amp; Plan</th>
+            <th class="px-5 py-3">Method / UTR</th>
+            <th class="px-5 py-3">Amount</th>
+            <th class="px-5 py-3">Status</th>
+            <th class="px-5 py-3 text-right">Receipt</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for p in payments %}
+          <tr class="hover:bg-slate-50/70">
+            <td class="px-5 py-3 whitespace-nowrap">
+              <p class="font-mono text-xs font-semibold text-slate-900">{{ p.receipt_number }}</p>
+              <p class="text-[11px] text-slate-500">{{ p.paid_at|date:"d M Y, h:i A" }}</p>
+            </td>
+            <td class="px-5 py-3">
+              <a href="{% url 'members:detail' p.member.pk %}" class="font-semibold text-slate-900 hover:text-indigo-600">{{ p.member.full_name }}</a>
+              <p class="text-xs text-slate-500">{{ p.plan.name|default:"—" }}</p>
+            </td>
+            <td class="px-5 py-3 text-xs">
+              <p class="font-medium text-slate-800">{{ p.get_method_display }}</p>
+              <p class="font-mono text-[11px] text-slate-500">{{ p.utr_reference|default:"—" }}</p>
+            </td>
+            <td class="px-5 py-3 font-bold text-slate-900 whitespace-nowrap">
+              {{ CURRENCY }}{{ p.amount|floatformat:2|intcomma }}
+              {% if p.is_partial_amount %}
+              <p class="text-[10px] font-semibold text-amber-700">Partial (Std: {{ CURRENCY }}{{ p.expected_total|floatformat:2|intcomma }})</p>
+              {% elif p.admission_fee > 0 %}
+              <p class="text-[10px] font-medium text-indigo-600">incl. {{ CURRENCY }}{{ p.admission_fee|floatformat:0 }} adm.</p>
+              {% endif %}
+            </td>
+            <td class="px-5 py-3 whitespace-nowrap">
+              <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold {% if p.status == 'APPROVED' %}bg-emerald-50 text-emerald-700{% elif p.status == 'PENDING' %}bg-amber-50 text-amber-700{% else %}bg-rose-50 text-rose-700{% endif %}">
+                {{ p.get_status_display }}
+              </span>
+            </td>
+            <td class="px-5 py-3 text-right whitespace-nowrap">
+              <a href="{% url 'billing:receipt' p.pk %}" class="text-xs font-semibold text-indigo-600 hover:underline">View</a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" class="px-5 py-10 text-center text-xs text-slate-400">No payments found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const planPrices = { {% for plan in plans %}"{{ plan.pk }}": {{ plan.price|stringformat:"f" }},{% endfor %} };
+  const defaultAdmFee = {{ default_admission_fee|stringformat:"f" }};
+  const currency = "{{ CURRENCY }}";
+  const typeSelect = document.getElementById('id_payment_type');
+  const planSelect = document.getElementById('id_plan');
+  const admInput = document.getElementById('id_admission_fee');
+  const amountInput = document.getElementById('id_amount');
+  const bdBox = document.getElementById('desk-breakdown');
+
+  function recalcDeskTotal(forceDefaultAdm = false, syncAmount = true) {
+    if (!planSelect || !amountInput || !typeSelect) return;
+    const planPrice = planPrices[planSelect.value];
+    if (planPrice === undefined) {
+      if (bdBox) bdBox.classList.add('hidden');
+      return;
+    }
+    let adm = 0;
+    if (typeSelect.value === 'NEW') {
+      adm = forceDefaultAdm || !admInput.value || Number(admInput.value) === 0 ? defaultAdmFee : Number(admInput.value);
+    }
+    if (admInput && syncAmount) admInput.value = adm.toFixed(2);
+    const expected = planPrice + adm;
+    if (syncAmount || !amountInput.value) {
+      amountInput.value = expected.toFixed(2);
+    }
+    const entered = Number(amountInput.value);
+    if (bdBox) {
+      bdBox.classList.remove('hidden');
+      if (!isNaN(entered) && entered > 0 && Math.abs(entered - expected) > 0.009) {
+        bdBox.innerHTML = `Submitting custom/partial amount <strong>${currency}${entered.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> (Standard fee: ${currency}${expected.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`;
+      } else {
+        bdBox.innerHTML = adm > 0
+          ? `Plan <strong>${currency}${planPrice.toLocaleString('en-IN')}</strong> + Admission Fee <strong>${currency}${adm.toLocaleString('en-IN')}</strong> = Total <strong>${currency}${expected.toLocaleString('en-IN')}</strong>`
+          : `Renewal Plan Fee only: <strong>${currency}${expected.toLocaleString('en-IN')}</strong> (Admission Fee: ${currency}0)`;
+      }
+    }
+  }
+  if (planSelect) planSelect.addEventListener('change', () => recalcDeskTotal(true, true));
+  if (typeSelect) typeSelect.addEventListener('change', () => recalcDeskTotal(true, true));
+  if (admInput) admInput.addEventListener('input', () => recalcDeskTotal(false, true));
+  if (amountInput) amountInput.addEventListener('input', () => recalcDeskTotal(false, false));
+  recalcDeskTotal(false, false);
+</script>
+{% endblock %}

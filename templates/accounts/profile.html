@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}My Profile{% endblock %}
+{% block page_title %}Account Profile{% endblock %}
+{% block content %}
+<div class="max-w-xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+  <div class="mb-6 flex items-center gap-4">
+    <div class="flex h-14 w-14 items-center justify-center rounded-full bg-indigo-100 text-xl font-bold text-indigo-700">
+      {{ user.first_name|default:user.username|slice:":1"|upper }}
+    </div>
+    <div>
+      <h2 class="text-lg font-bold text-slate-900">{{ user.get_full_name|default:user.username }}</h2>
+      <p class="text-xs font-medium text-indigo-600">{{ user.get_role_display }} · @{{ user.username }}</p>
+    </div>
+  </div>
+  <form method="post" class="space-y-4">
+    {% csrf_token %}
+    {% for field in form %}
+    <div>
+      <label class="mb-1 block text-xs font-semibold text-slate-700">{{ field.label }}</label>
+      {{ field }}
+      {% if field.errors %}<p class="mt-1 text-xs text-rose-600">{{ field.errors.0 }}</p>{% endif %}
+    </div>
+    {% endfor %}
+    <div class="flex justify-end pt-2">
+      <button type="submit" class="rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Save Changes</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

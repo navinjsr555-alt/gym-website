@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Membership Plans{% endblock %}
+{% block page_title %}Membership Plans{% endblock %}
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <div class="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4 content-start">
+    {% for plan in plans %}
+    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div class="flex items-start justify-between">
+        <h3 class="text-base font-bold text-slate-900">{{ plan.name }}</h3>
+        <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold {% if plan.is_active %}bg-emerald-50 text-emerald-700{% else %}bg-slate-100 text-slate-500{% endif %}">
+          {% if plan.is_active %}Active{% else %}Hidden{% endif %}
+        </span>
+      </div>
+      <p class="mt-2 text-2xl font-extrabold text-indigo-700">{{ CURRENCY }}{{ plan.price|floatformat:0|intcomma }} <span class="text-xs font-medium text-slate-500">/ {{ plan.duration_days }} days</span></p>
+      <p class="mt-2 text-xs text-slate-600">{{ plan.description|default:"Standard gym access." }}</p>
+    </div>
+    {% empty %}
+    <p class="text-sm text-slate-500">No membership plans created yet.</p>
+    {% endfor %}
+  </div>
+
+  <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <h2 class="text-sm font-bold text-slate-900 mb-4">Add New Plan</h2>
+    <form method="post" class="space-y-3">
+      {% csrf_token %}
+      {% for field in form %}
+      <div>
+        {% if field.name == 'is_active' %}
+        <div class="flex items-center gap-2 pt-1">{{ field }}<label class="text-xs font-semibold text-slate-700">{{ field.label }}</label></div>
+        {% else %}
+        <label class="mb-1 block text-xs font-semibold text-slate-700">{{ field.label }}</label>
+        {{ field }}
+        {% endif %}
+        {% if field.errors %}<p class="mt-1 text-xs text-rose-600">{{ field.errors.0 }}</p>{% endif %}
+      </div>
+      {% endfor %}
+      <button type="submit" class="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Create Plan</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

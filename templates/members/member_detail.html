@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}{{ member.member_id }}{% endblock %}
+{% block page_title %}{{ member.full_name }} · {{ member.member_id }}{% endblock %}
+{% block header_actions %}
+  <a href="{% url 'billing:list' %}?member={{ member.pk }}" class="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700">Record Payment / Renew</a>
+  <a href="{% url 'members:edit' member.pk %}" class="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Edit</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <!-- Left Profile + QR Card -->
+  <div class="space-y-6">
+    <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm print-card">
+      <div class="flex items-start justify-between">
+        <div>
+          <p class="font-mono text-xs font-bold text-indigo-600">{{ member.member_id }}</p>
+          <h2 class="mt-1 text-xl font-extrabold text-slate-900">{{ member.full_name }}</h2>
+          <div class="mt-2">{% include "includes/status_badge.html" with status=member.status %}</div>
+        </div>
+        <img src="{% url 'attendance:member_qr' member.member_id %}" alt="QR" class="h-20 w-20 rounded-lg border border-slate-200 p-1">
+      </div>
+
+      <dl class="mt-6 space-y-2.5 text-sm border-t border-slate-100 pt-4">
+        <div class="flex justify-between"><dt class="text-slate-500">Phone</dt><dd class="font-medium text-slate-900">{{ member.phone }}</dd></div>
+        <div class="flex justify-between"><dt class="text-slate-500">Email</dt><dd class="font-medium text-slate-900">{{ member.email|default:"—" }}</dd></div>
+        <div class="flex justify-between"><dt class="text-slate-500">Plan</dt><dd class="font-semibold text-indigo-700">{{ member.plan.name|default:"—" }}</dd></div>
+        <div class="flex justify-between"><dt class="text-slate-500">Join Date</dt><dd class="font-medium text-slate-900">{{ member.join_date|date:"d M Y" }}</dd></div>
+        <div class="flex justify-between"><dt class="text-slate-500">Start Date</dt><dd class="font-medium text-slate-900">{{ member.start_date|date:"d M Y"|default:"—" }}</dd></div>
+        <div class="flex justify-between"><dt class="text-slate-500">Expiry Date</dt><dd class="font-bold text-slate-900">{{ member.expiry_date|date:"d M Y"|default:"—" }}</dd></div>
+        <div class="flex justify-between"><dt class="text-slate-500">Emergency</dt><dd class="font-medium text-slate-900 text-right">{{ member.emergency_contact_name|default:"—" }}<br><span class="text-xs text-slate-500">{{ member.emergency_contact_phone }}</span></dd></div>
+      </dl>
+
+      <div class="mt-5 flex flex-wrap gap-2 no-print">
+        <button type="button" onclick="window.print()" class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Print QR Card</button>
+        <form method="post" action="{% url 'members:toggle_suspend' member.pk %}" class="flex-1">
+          {% csrf_token %}
+          <button type="submit" class="w-full rounded-lg border {% if member.is_suspended %}border-emerald-300 bg-emerald-50 text-emerald-700{% else %}border-amber-300 bg-amber-50 text-amber-700{% endif %} px-3 py-2 text-xs font-semibold">
+            {% if member.is_suspended %}Reactivate{% else %}Suspend{% endif %}
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Payment & Attendance History -->
+  <div class="lg:col-span-2 space-y-6">
+    <section class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+      <div class="border-b border-slate-200 px-6 py-4 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Payment &amp; Receipt History</h3>
+        <a href="{% url 'billing:list' %}?member={{ member.pk }}" class="text-xs font-semibold text-indigo-600 hover:underline">+ Record Payment</a>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+            <tr>
+              <th class="px-5 py-3">Receipt</th>
+              <th class="px-5 py-3">Plan / Method</th>
+              <th class="px-5 py-3">Amount</th>
+              <th class="px-5 py-3">Status</th>
+              <th class="px-5 py-3 text-right">PDF/Print</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            {% for p in recent_payments %}
+            <tr>
+              <td class="px-5 py-3">
+                <p class="font-mono text-xs font-semibold text-slate-800">{{ p.receipt_number }}</p>
+                <p class="text-[11px] text-slate-500">{{ p.paid_at|date:"d M Y" }}</p>
+              </td>
+              <td class="px-5 py-3 text-xs">
+                <p class="font-semibold text-slate-800">{{ p.plan.name|default:"Other" }}</p>
+                <p class="text-slate-500">{{ p.get_method_display }}{% if p.utr_reference %} · {{ p.utr_reference }}{% endif %}</p>
+              </td>
+              <td class="px-5 py-3 font-bold text-slate-900">{{ CURRENCY }}{{ p.amount|floatformat:0|intcomma }}</td>
+              <td class="px-5 py-3">
+                <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold {% if p.status == 'APPROVED' %}bg-emerald-50 text-emerald-700{% elif p.status == 'PENDING' %}bg-amber-50 text-amber-700{% else %}bg-rose-50 text-rose-700{% endif %}">
+                  {{ p.get_status_display }}
+                </span>
+              </td>
+              <td class="px-5 py-3 text-right">
+                <a href="{% url 'billing:receipt' p.pk %}" class="text-xs font-semibold text-indigo-600 hover:underline">Receipt</a>
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="px-5 py-8 text-center text-xs text-slate-400">No payments yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+      <div class="border-b border-slate-200 px-6 py-4">
+        <h3 class="text-sm font-bold text-slate-900">Recent Attendance</h3>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+            <tr>
+              <th class="px-5 py-3">Check-In</th>
+              <th class="px-5 py-3">Check-Out</th>
+              <th class="px-5 py-3">Method</th>
+              <th class="px-5 py-3">Alert</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            {% for a in recent_attendance %}
+            <tr>
+              <td class="px-5 py-2.5 text-xs font-medium text-slate-800">{{ a.check_in_at|date:"d M Y, h:i A" }}</td>
+              <td class="px-5 py-2.5 text-xs text-slate-600">{% if a.check_out_at %}{{ a.check_out_at|date:"h:i A" }} ({{ a.duration_minutes }}m){% else %}<span class="text-emerald-600 font-semibold">Still inside</span>{% endif %}</td>
+              <td class="px-5 py-2.5 text-xs text-slate-500">{{ a.get_method_display }}</td>
+              <td class="px-5 py-2.5">{% if a.was_expired %}<span class="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">Expired</span>{% else %}<span class="text-xs text-slate-400">OK</span>{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="px-5 py-8 text-center text-xs text-slate-400">No attendance recorded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

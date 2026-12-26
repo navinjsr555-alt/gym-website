@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Member Portal{% endblock %}
+{% block page_title %}Welcome back, {{ user.first_name|default:user.username }}{% endblock %}
+
+{% block content %}
+{% if member %}
+{% if pending_payment %}
+<div class="mb-5 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+  <div>
+    <span class="inline-flex items-center rounded-full bg-amber-200 px-2.5 py-0.5 text-[11px] font-bold text-amber-950">Pending Verification</span>
+    <p class="mt-1 font-bold text-slate-900">
+      {{ pending_payment.get_payment_type_display }} ({{ CURRENCY }}{{ pending_payment.amount|floatformat:2|intcomma }}) submitted — NOT auto-activated
+    </p>
+    <p class="text-xs text-amber-900 mt-0.5">
+      UTR <span class="font-mono font-semibold">{{ pending_payment.utr_reference|default:"—" }}</span>. Your membership remains inactive / unchanged until an {{ GYM_NAME }} admin approves it.
+    </p>
+  </div>
+  <a href="{% url 'billing:renew' %}" class="shrink-0 rounded-lg border border-amber-400 bg-white px-4 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100">View Status</a>
+</div>
+{% endif %}
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+  <!-- Membership Status Card -->
+  <div class="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
+    <div>
+      <div class="flex items-center gap-2.5">
+        <span class="font-mono text-xs font-semibold text-slate-500">{{ member.member_id }}</span>
+        {% include "includes/status_badge.html" with status=member.status %}
+      </div>
+      <h2 class="mt-2 text-2xl font-extrabold text-slate-900">{{ member.plan.name|default:"No Active Plan" }}</h2>
+      <p class="mt-1 text-sm text-slate-600">
+        {% if member.expiry_date %}
+        Valid through <span class="font-semibold text-slate-900">{{ member.expiry_date|date:"d M Y" }}</span>
+        {% if member.days_remaining >= 0 %}({{ member.days_remaining }} days remaining){% else %}(expired){% endif %}
+        {% else %}
+        Please renew to activate gym access.
+        {% endif %}
+      </p>
+      <div class="mt-5 flex flex-wrap gap-3">
+        <a href="{% url 'billing:renew' %}" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Renew via UPI / QR</a>
+        <a href="{% url 'store:catalog' %}" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Browse Supplements</a>
+      </div>
+    </div>
+    <div class="shrink-0 text-center rounded-xl border border-slate-200 bg-slate-50 p-3">
+      <img src="{% url 'attendance:member_qr' member.member_id %}" alt="Check-in QR" class="mx-auto h-28 w-28 rounded-lg bg-white p-1">
+      <p class="mt-1.5 text-[11px] font-semibold text-slate-600">Scan at Reception</p>
+    </div>
+  </div>
+
+  <!-- Quick Summary -->
+  <div class="rounded-2xl bg-slate-900 text-white p-6 shadow-sm flex flex-col justify-between">
+    <div>
+      <p class="text-xs font-semibold uppercase tracking-wider text-indigo-300">Member Benefits</p>
+      <h3 class="mt-2 text-lg font-bold">Order Supplements Online</h3>
+      <p class="mt-1.5 text-xs text-slate-300">Reserve authentic protein, creatine, and pre-workout online and pick up right at the front desk.</p>
+    </div>
+    <a href="{% url 'store:orders' %}" class="mt-5 inline-flex items-center justify-center rounded-lg bg-white/10 px-4 py-2 text-xs font-semibold text-white hover:bg-white/20">Track My Orders &rarr;</a>
+  </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+  <section class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+    <div class="border-b border-slate-200 px-6 py-4 flex items-center justify-between">
+      <h3 class="text-sm font-bold text-slate-900">Recent Payments</h3>
+      <a href="{% url 'billing:renew' %}" class="text-xs font-semibold text-indigo-600 hover:underline">Renew &rarr;</a>
+    </div>
+    <ul class="divide-y divide-slate-100">
+      {% for p in recent_payments %}
+      <li class="px-5 py-3 flex items-center justify-between">
+        <div>
+          <p class="text-sm font-semibold text-slate-900">{{ p.plan.name|default:"Payment" }}</p>
+          <p class="text-xs text-slate-500">
+            {{ p.paid_at|date:"d M Y" }} ·
+            <span class="font-semibold {% if p.status == 'APPROVED' %}text-emerald-700{% elif p.status == 'PENDING' %}text-amber-700{% else %}text-rose-700{% endif %}">{{ p.get_status_display }}</span>
+            {% if p.verified_at %} · Verified {{ p.verified_at|date:"d M, h:i A" }}{% endif %}
+          </p>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="text-sm font-bold text-slate-900">{{ CURRENCY }}{{ p.amount|floatformat:2|intcomma }}</span>
+          <a href="{% url 'billing:receipt' p.pk %}" class="text-xs font-semibold text-indigo-600 hover:underline">Receipt</a>
+        </div>
+      </li>
+      {% empty %}
+      <li class="px-5 py-8 text-center text-xs text-slate-400">No payments recorded yet.</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+    <div class="border-b border-slate-200 px-6 py-4">
+      <h3 class="text-sm font-bold text-slate-900">Recent Attendance</h3>
+    </div>
+    <ul class="divide-y divide-slate-100">
+      {% for a in recent_attendance %}
+      <li class="px-5 py-3 flex items-center justify-between text-sm">
+        <span class="font-medium text-slate-800">{{ a.check_in_at|date:"D, d M Y" }}</span>
+        <span class="text-xs text-slate-500">{{ a.check_in_at|date:"h:i A" }}{% if a.check_out_at %} – {{ a.check_out_at|date:"h:i A" }}{% endif %}</span>
+      </li>
+      {% empty %}
+      <li class="px-5 py-8 text-center text-xs text-slate-400">No check-ins yet. Show your QR at reception!</li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% else %}
+<div class="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-800">
+  Your account is not linked to a gym member profile yet. Please ask the front desk to link your member ID.
+</div>
+{% endif %}
+{% endblock %}

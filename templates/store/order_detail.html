@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Order {{ order.order_number }}{% endblock %}
+{% block page_title %}Order {{ order.order_number }}{% endblock %}
+{% block content %}
+<div class="mb-4"><a href="{% url 'store:orders' %}" class="text-xs font-semibold text-indigo-600 hover:underline">&larr; Back to Orders</a></div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <div class="lg:col-span-2 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+    <div class="border-b border-slate-200 px-6 py-4 flex items-center justify-between">
+      <div>
+        <p class="font-mono text-sm font-extrabold text-slate-900">{{ order.order_number }}</p>
+        <p class="text-xs text-slate-500">Placed {{ order.created_at|date:"d M Y, h:i A" }} · {{ order.get_payment_method_display }}</p>
+      </div>
+      <span class="rounded-full px-3 py-1 text-xs font-bold
+        {% if order.status == 'DELIVERED' %}bg-emerald-100 text-emerald-800
+        {% elif order.status == 'APPROVED' %}bg-indigo-100 text-indigo-800
+        {% elif order.status == 'PENDING' %}bg-amber-100 text-amber-800
+        {% else %}bg-rose-100 text-rose-800{% endif %}">
+        {{ order.get_status_display }}
+      </span>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+          <tr>
+            <th class="px-6 py-3">Item</th>
+            <th class="px-6 py-3">Unit Price</th>
+            <th class="px-6 py-3">Qty</th>
+            <th class="px-6 py-3 text-right">Line Total</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for item in order.items.all %}
+          <tr>
+            <td class="px-6 py-4">
+              <p class="font-semibold text-slate-900">{{ item.product_name }}</p>
+              <p class="text-xs text-slate-500">{% if item.variant_name %}{{ item.variant_name }} · {% endif %}<span class="font-mono">{{ item.sku }}</span></p>
+            </td>
+            <td class="px-6 py-4 text-xs">{{ CURRENCY }}{{ item.unit_price|floatformat:2|intcomma }}</td>
+            <td class="px-6 py-4 font-bold">{{ item.quantity }}</td>
+            <td class="px-6 py-4 text-right font-bold text-slate-900">{{ CURRENCY }}{{ item.line_total|floatformat:2|intcomma }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot class="border-t border-slate-200 bg-slate-50">
+          <tr>
+            <td colspan="3" class="px-6 py-3 text-right text-sm font-bold text-slate-700">Order Total</td>
+            <td class="px-6 py-3 text-right text-lg font-extrabold text-indigo-700">{{ CURRENCY }}{{ order.total_amount|floatformat:2|intcomma }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+
+  <!-- Status & Actions -->
+  <div class="space-y-4">
+    <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <h3 class="text-sm font-bold text-slate-900 mb-3">Order Controls</h3>
+      {% if order.utr_reference %}
+      <p class="text-xs text-slate-600 mb-3">UTR Reference: <span class="font-mono font-bold text-slate-900">{{ order.utr_reference }}</span></p>
+      {% endif %}
+      {% if order.notes %}
+      <p class="text-xs italic text-slate-500 mb-4">"{{ order.notes }}"</p>
+      {% endif %}
+
+      {% if order.stock_restored %}
+      <div class="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-800">
+        Order cancelled. Inventory stock was automatically restored.
+      </div>
+      {% endif %}
+
+      {% if user.is_staff_role and order.status != 'CANCELLED' and order.status != 'DELIVERED' %}
+      <div class="space-y-2">
+        {% if order.status == 'PENDING' %}
+        <form method="post" action="{% url 'store:order_status' order.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="status" value="APPROVED">
+          <button type="submit" class="w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-indigo-700">Mark Approved / Packed</button>
+        </form>
+        {% endif %}
+        <form method="post" action="{% url 'store:order_status' order.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="status" value="DELIVERED">
+          <button type="submit" class="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700">Mark Delivered</button>
+        </form>
+        <form method="post" action="{% url 'store:order_status' order.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="status" value="CANCELLED">
+          <button type="submit" class="w-full rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100">Cancel &amp; Restore Stock</button>
+        </form>
+      </div>
+      {% elif not user.is_staff_role and order.status == 'PENDING' %}
+      <form method="post" action="{% url 'store:order_status' order.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="status" value="CANCELLED">
+        <button type="submit" class="w-full rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100">Cancel Order</button>
+      </form>
+      {% else %}
+      <p class="text-xs text-slate-400">No further status actions available.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

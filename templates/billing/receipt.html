@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Receipt {{ payment.receipt_number }}{% endblock %}
+{% block page_title %}Payment Receipt{% endblock %}
+{% block header_actions %}
+  <button type="button" onclick="window.print()" class="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700">Print / Download PDF</button>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-8 shadow-sm print-card">
+  <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 border-b border-slate-200 pb-6">
+    <div>
+      <div class="flex items-center gap-2.5">
+        <span class="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-xs font-extrabold text-white">AF</span>
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900">{{ GYM_NAME }}</h2>
+          {% if GYM_ADDRESS %}<p class="text-xs text-slate-500">{{ GYM_ADDRESS }}</p>{% endif %}
+        </div>
+      </div>
+      {% if GYM_PHONE or GYM_EMAIL %}
+      <p class="mt-2 text-xs text-slate-500">{% if GYM_PHONE %}{{ GYM_PHONE }}{% endif %}{% if GYM_PHONE and GYM_EMAIL %} · {% endif %}{% if GYM_EMAIL %}{{ GYM_EMAIL }}{% endif %}</p>
+      {% endif %}
+    </div>
+    <div class="sm:text-right">
+      <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Payment Receipt</p>
+      <p class="mt-1 font-mono text-sm font-extrabold text-slate-900">{{ payment.receipt_number }}</p>
+      <p class="mt-1 text-xs text-slate-500">{{ payment.paid_at|date:"d M Y, h:i A" }}</p>
+      <span class="mt-2 inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold {% if payment.status == 'APPROVED' %}bg-emerald-100 text-emerald-800{% elif payment.status == 'PENDING' %}bg-amber-100 text-amber-800{% else %}bg-rose-100 text-rose-800{% endif %}">
+        {{ payment.get_status_display }}
+      </span>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 py-6 border-b border-slate-200 text-sm">
+    <div>
+      <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Billed To</p>
+      <p class="font-bold text-slate-900">{{ payment.member.full_name }}</p>
+      <p class="font-mono text-xs text-indigo-700">{{ payment.member.member_id }}</p>
+      <p class="text-xs text-slate-600">{{ payment.member.phone }}</p>
+      {% if payment.member.email %}<p class="text-xs text-slate-600">{{ payment.member.email }}</p>{% endif %}
+    </div>
+    <div class="sm:text-right">
+      <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Payment Details</p>
+      <p class="text-xs text-slate-700">Method: <span class="font-semibold">{{ payment.get_method_display }}</span></p>
+      {% if payment.utr_reference %}<p class="text-xs text-slate-700">UTR/Ref: <span class="font-mono font-semibold">{{ payment.utr_reference }}</span></p>{% endif %}
+      {% if payment.verified_by %}<p class="text-xs text-slate-700">Verified by: <span class="font-semibold">{{ payment.verified_by.get_full_name|default:payment.verified_by.username }}</span></p>{% endif %}
+    </div>
+  </div>
+
+  <table class="w-full text-left text-sm my-6">
+    <thead class="border-b border-slate-200 text-xs uppercase text-slate-500">
+      <tr>
+        <th class="py-2">Description</th>
+        <th class="py-2">Validity Window</th>
+        <th class="py-2 text-right">Amount</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% if payment.is_partial_amount %}
+      <tr class="border-b border-slate-100">
+        <td class="py-4">
+          <p class="font-semibold text-slate-900">{{ payment.plan.name|default:payment.get_payment_type_display }} <span class="text-xs font-normal text-slate-500">({{ payment.get_payment_type_display }})</span></p>
+          <p class="mt-0.5 text-[11px] text-amber-700 font-medium">Custom / partial payment submitted · Standard fee: {{ CURRENCY }}{{ payment.expected_total|floatformat:2|intcomma }}{% if payment.admission_fee > 0 %} ({{ CURRENCY }}{{ payment.plan_amount|floatformat:2|intcomma }} plan + {{ CURRENCY }}{{ payment.admission_fee|floatformat:2|intcomma }} admission){% endif %}</p>
+        </td>
+        <td class="py-4 text-xs text-slate-600">
+          {% if payment.applied_start_date and payment.applied_expiry_date %}
+          {{ payment.applied_start_date|date:"d M Y" }} &rarr; {{ payment.applied_expiry_date|date:"d M Y" }}
+          {% elif payment.plan %}{{ payment.plan.duration_days }} days (pending approval){% else %}—{% endif %}
+        </td>
+        <td class="py-4 text-right font-bold text-slate-900">{{ CURRENCY }}{{ payment.amount|floatformat:2|intcomma }}</td>
+      </tr>
+      {% else %}
+      <tr class="border-b border-slate-100">
+        <td class="py-4 font-semibold text-slate-900">{{ payment.plan.name|default:payment.get_payment_type_display }} <span class="text-xs font-normal text-slate-500">({{ payment.get_payment_type_display }})</span></td>
+        <td class="py-4 text-xs text-slate-600">
+          {% if payment.applied_start_date and payment.applied_expiry_date %}
+          {{ payment.applied_start_date|date:"d M Y" }} &rarr; {{ payment.applied_expiry_date|date:"d M Y" }}
+          {% elif payment.plan %}{{ payment.plan.duration_days }} days (pending approval){% else %}—{% endif %}
+        </td>
+        <td class="py-4 text-right font-bold text-slate-900">
+          {% if payment.admission_fee > 0 %}
+            {{ CURRENCY }}{{ payment.plan_amount|floatformat:2|intcomma }}
+          {% else %}
+            {{ CURRENCY }}{{ payment.amount|floatformat:2|intcomma }}
+          {% endif %}
+        </td>
+      </tr>
+      {% if payment.admission_fee > 0 %}
+      <tr class="border-b border-slate-100">
+        <td class="py-3 font-semibold text-slate-900">One-Time Admission Fee</td>
+        <td class="py-3 text-xs text-slate-500">Applicable only to new admissions</td>
+        <td class="py-3 text-right font-bold text-slate-900">{{ CURRENCY }}{{ payment.admission_fee|floatformat:2|intcomma }}</td>
+      </tr>
+      {% endif %}
+      {% endif %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="2" class="pt-4 text-right text-sm font-bold text-slate-700">{% if payment.status == 'PENDING' %}Amount Submitted (Pending Verification){% else %}Total Paid{% endif %}</td>
+        <td class="pt-4 text-right text-xl font-extrabold text-indigo-700">{{ CURRENCY }}{{ payment.amount|floatformat:2|intcomma }}</td>
+      </tr>
+    </tfoot>
+  </table>
+
+  <div class="rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-500">
+    Thank you for training with {{ GYM_NAME }}! This is a computer-generated receipt and requires no physical signature.
+  </div>
+
+  <div class="mt-6 flex justify-center gap-3 no-print">
+    <button type="button" onclick="window.print()" class="rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Print / Save as PDF</button>
+    <a href="{% url 'dashboard:home' %}" class="rounded-lg border border-slate-300 px-5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Back</a>
+  </div>
+</div>
+{% endblock %}

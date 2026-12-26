@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}{% if is_new_admission %}Complete Admission{% else %}Renew Membership{% endif %}{% endblock %}
+{% block page_title %}{% if is_new_admission %}New Admission Payment{% else %}Renew Membership via UPI / QR{% endif %}{% endblock %}
+{% block content %}
+<!-- Explicit Manual Verification Notice -->
+<div class="mb-5 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 shadow-sm">
+  <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+    <div>
+      <p class="text-xs font-extrabold uppercase tracking-wider text-amber-800">Manual Verification Required · Not Auto-Activated</p>
+      <p class="mt-1 text-xs leading-relaxed text-amber-900">
+        {% if is_new_admission %}
+          <strong>New Admission Total: {{ CURRENCY }}2,000</strong> ({{ CURRENCY }}1,000 Monthly Plan + {{ CURRENCY }}{{ admission_fee|floatformat:0|intcomma }} one-time Admission Fee).
+        {% else %}
+          <strong>Renewal Fee: {{ CURRENCY }}1,000</strong> (Monthly Plan only — {{ CURRENCY }}0 Admission Fee).
+        {% endif %}
+        Paying via QR or submitting your UTR/screenshot does <strong>NOT</strong> auto-activate your membership. Your payment will be marked <strong>Pending Verification</strong> and your membership remains <strong>inactive / unchanged</strong> until an {{ GYM_NAME }} admin verifies and approves it.
+      </p>
+    </div>
+  </div>
+  <div class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] font-semibold">
+    <div class="rounded-lg bg-white/80 border border-amber-200 px-3 py-2 text-slate-800">1. Scan QR &amp; Pay Exact Amount</div>
+    <div class="rounded-lg bg-white/80 border border-amber-200 px-3 py-2 text-amber-900">2. Submit UTR + Screenshot (Pending Verification)</div>
+    <div class="rounded-lg bg-white/80 border border-amber-200 px-3 py-2 text-emerald-800">3. Admin Approval Activates / Extends Plan</div>
+  </div>
+</div>
+
+{% if pending_payment %}
+<div class="mb-6 rounded-2xl border-2 border-amber-400 bg-amber-50/90 p-5 shadow-sm">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div>
+      <span class="inline-flex items-center rounded-full bg-amber-200 px-2.5 py-0.5 text-[11px] font-extrabold text-amber-950">Pending Verification</span>
+      <h3 class="mt-1.5 text-base font-extrabold text-slate-900">Payment Submitted — Membership Not Activated Yet</h3>
+      <p class="mt-0.5 text-xs text-slate-700">
+        Receipt <span class="font-mono font-bold">{{ pending_payment.receipt_number }}</span> ·
+        {{ pending_payment.get_payment_type_display }} ·
+        <span class="font-bold">{{ CURRENCY }}{{ pending_payment.amount|floatformat:2|intcomma }}</span>
+        {% if pending_payment.is_partial_amount %}<span class="text-amber-800 font-semibold">(Standard: {{ CURRENCY }}{{ pending_payment.expected_total|floatformat:2|intcomma }})</span>{% elif pending_payment.admission_fee > 0 %}({{ CURRENCY }}{{ pending_payment.plan_amount|floatformat:0|intcomma }} plan + {{ CURRENCY }}{{ pending_payment.admission_fee|floatformat:0|intcomma }} admission){% endif %} ·
+        UTR <span class="font-mono font-bold">{{ pending_payment.utr_reference|default:"—" }}</span>
+      </p>
+      <p class="mt-1 text-xs text-amber-900">Your membership stays inactive / unchanged until an {{ GYM_NAME }} admin approves this request.</p>
+    </div>
+    <a href="{% url 'billing:receipt' pending_payment.pk %}" class="shrink-0 rounded-lg border border-amber-400 bg-white px-4 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100">View Receipt</a>
+  </div>
+</div>
+{% endif %}
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+  <!-- Real UPI QR Card (NO hardcoded demo fallback) -->
+  <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm text-center">
+    <p class="text-xs font-bold uppercase tracking-wider text-indigo-600">Step 1 · Scan &amp; Pay</p>
+    <h2 class="mt-1 text-lg font-extrabold text-slate-900">{{ GYM_UPI_NAME|default:GYM_NAME }}</h2>
+
+    {% if GYM_UPI_QR_URL %}
+      {% if GYM_UPI_ID %}<p class="text-xs text-slate-500 font-mono mt-0.5">UPI ID: {{ GYM_UPI_ID }}</p>{% endif %}
+      <div class="my-5 inline-block rounded-2xl border-2 border-indigo-100 bg-slate-50 p-3">
+        <img src="{{ GYM_UPI_QR_URL }}" alt="{{ GYM_NAME }} Payment QR Code" class="mx-auto max-h-72 rounded-lg bg-white p-1 object-contain">
+      </div>
+      <p class="text-xs text-slate-600">Scan this official {{ GYM_NAME }} QR with any UPI app, pay the exact amount shown on the right, then submit your 12-digit UTR &amp; screenshot.</p>
+    {% elif GYM_UPI_ID %}
+      <p class="text-xs text-slate-500 font-mono mt-0.5">UPI ID: {{ GYM_UPI_ID }}</p>
+      <div class="my-5 inline-block rounded-2xl border-2 border-indigo-100 bg-slate-50 p-4">
+        <img id="upi-qr-img" src="{% url 'billing:upi_qr' %}?note={{ member.member_id }}" alt="UPI QR Code" class="mx-auto h-52 w-52 rounded-lg bg-white p-1">
+      </div>
+      <p class="text-xs text-slate-600">Selecting a plan updates this QR code with the exact payable amount.</p>
+    {% else %}
+      <div class="my-6 rounded-2xl border border-dashed border-amber-300 bg-amber-50 p-8 text-center">
+        <p class="text-sm font-bold text-amber-900">Payment QR Not Configured Yet</p>
+        <p class="mt-1.5 text-xs text-amber-800">Please contact {{ GYM_NAME }} reception to complete your payment or wait until an Admin uploads the official UPI QR code.</p>
+      </div>
+    {% endif %}
+
+    <div class="mt-4 rounded-xl bg-slate-50 p-3 text-xs text-slate-700">
+      Current Expiry: <span class="font-bold text-slate-900">{{ member.expiry_date|date:"d M Y"|default:"Not activated yet" }}</span>
+      {% include "includes/status_badge.html" with status=member.status %}
+    </div>
+  </div>
+
+  <!-- Submit Proof Form -->
+  <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <p class="text-xs font-bold uppercase tracking-wider text-indigo-600">Step 2 · Submit UTR &amp; Proof</p>
+    <h2 class="mt-1 text-lg font-extrabold text-slate-900 mb-4">Confirm Your {% if is_new_admission %}Admission{% else %}Renewal{% endif %}</h2>
+
+    <!-- Live Payable Breakdown Box -->
+    <div id="fee-breakdown" class="mb-5 rounded-xl border border-indigo-100 bg-indigo-50/70 p-4 text-sm space-y-1.5">
+      <div class="flex justify-between text-xs text-slate-700">
+        <span>Selected Plan Fee</span>
+        <span id="bd-plan" class="font-semibold text-slate-900">—</span>
+      </div>
+      {% if is_new_admission %}
+      <div class="flex justify-between text-xs text-slate-700">
+        <span>One-Time Admission Fee</span>
+        <span class="font-semibold text-slate-900">{{ CURRENCY }}{{ admission_fee|floatformat:0|intcomma }}</span>
+      </div>
+      {% else %}
+      <div class="flex justify-between text-xs text-emerald-700">
+        <span>Admission Fee (Renewal)</span>
+        <span class="font-semibold">{{ CURRENCY }}0</span>
+      </div>
+      {% endif %}
+      <div class="flex justify-between border-t border-indigo-200 pt-2 text-base font-extrabold text-indigo-900">
+        <span>Standard Fee Total</span>
+        <span id="bd-total">—</span>
+      </div>
+      <div id="bd-custom-note" class="hidden rounded-lg bg-amber-100 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900"></div>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="space-y-4">
+      {% csrf_token %}
+      {% for field in form %}
+      <div>
+        <label class="mb-1 block text-xs font-semibold text-slate-700">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<p class="mt-0.5 text-[11px] text-slate-400">{{ field.help_text }}</p>{% endif %}
+        {% if field.errors %}<p class="mt-1 text-xs text-rose-600">{{ field.errors.0 }}</p>{% endif %}
+      </div>
+      {% endfor %}
+      <button type="submit" class="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white hover:bg-indigo-700">
+        Submit UTR &amp; Proof (Pending Verification)
+      </button>
+      <p class="text-[11px] text-slate-600 text-center">
+        <strong>Not auto-activated:</strong> Membership stays inactive / unchanged until an {{ GYM_NAME }} admin approves your payment and extends your plan.
+      </p>
+    </form>
+  </div>
+</div>
+
+<!-- My Payment History -->
+<section class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+  <div class="border-b border-slate-200 px-6 py-4">
+    <h3 class="text-sm font-bold text-slate-900">My Payment History</h3>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="w-full text-left text-sm">
+      <thead class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500">
+        <tr>
+          <th class="px-5 py-3">Receipt</th>
+          <th class="px-5 py-3">Type / Plan</th>
+          <th class="px-5 py-3">UTR</th>
+          <th class="px-5 py-3">Total</th>
+          <th class="px-5 py-3">Status</th>
+          <th class="px-5 py-3 text-right">Action</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for p in my_payments %}
+        <tr>
+          <td class="px-5 py-3 font-mono text-xs font-semibold">{{ p.receipt_number }}</td>
+          <td class="px-5 py-3 text-xs">
+            <p class="font-semibold text-slate-800">{{ p.plan.name|default:"—" }}</p>
+            <p class="text-[11px] text-slate-500">
+              {{ p.get_payment_type_display }}{% if p.admission_fee > 0 %} (incl. {{ CURRENCY }}{{ p.admission_fee|floatformat:0 }} admission){% endif %}
+            </p>
+          </td>
+          <td class="px-5 py-3 font-mono text-xs text-slate-500">{{ p.utr_reference|default:"—" }}</td>
+          <td class="px-5 py-3 font-bold">{{ CURRENCY }}{{ p.amount|floatformat:2|intcomma }}</td>
+          <td class="px-5 py-3">
+            <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold {% if p.status == 'APPROVED' %}bg-emerald-50 text-emerald-700{% elif p.status == 'PENDING' %}bg-amber-50 text-amber-700{% else %}bg-rose-50 text-rose-700{% endif %}">
+              {{ p.get_status_display }}
+            </span>
+            {% if p.rejection_reason %}<p class="text-[11px] text-rose-600 mt-0.5">{{ p.rejection_reason }}</p>{% endif %}
+          </td>
+          <td class="px-5 py-3 text-right"><a href="{% url 'billing:receipt' p.pk %}" class="text-xs font-semibold text-indigo-600 hover:underline">Receipt</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="px-5 py-8 text-center text-xs text-slate-400">No payments submitted yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const planPrices = { {% for plan in plans %}"{{ plan.pk }}": {{ plan.price|stringformat:"f" }},{% endfor %} };
+  const admissionFee = {{ admission_fee|stringformat:"f" }};
+  const currency = "{{ CURRENCY }}";
+  const planSel = document.getElementById('id_qr_plan');
+  const amtInput = document.getElementById('id_qr_amount');
+  const bdPlan = document.getElementById('bd-plan');
+  const bdTotal = document.getElementById('bd-total');
+  const bdCustomNote = document.getElementById('bd-custom-note');
+  const qrImg = document.getElementById('upi-qr-img');
+
+  function formatINR(num) {
+    return currency + Number(num).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function updateBreakdown(syncAmountInput = false) {
+    if (!planSel) return;
+    const price = planPrices[planSel.value];
+    if (price !== undefined) {
+      const expected = price + admissionFee;
+      if (bdPlan) bdPlan.textContent = formatINR(price);
+      if (bdTotal) bdTotal.textContent = formatINR(expected);
+      if (amtInput && (syncAmountInput || !amtInput.value)) {
+        amtInput.value = expected.toFixed(2);
+      }
+      const entered = amtInput ? Number(amtInput.value) : expected;
+      if (bdCustomNote) {
+        if (!isNaN(entered) && entered > 0 && Math.abs(entered - expected) > 0.009) {
+          bdCustomNote.textContent = `Submitting custom / partial amount: ${formatINR(entered)} (Standard fee: ${formatINR(expected)})`;
+          bdCustomNote.classList.remove('hidden');
+        } else {
+          bdCustomNote.classList.add('hidden');
+        }
+      }
+      if (qrImg && !isNaN(entered) && entered > 0) {
+        qrImg.src = `{% url 'billing:upi_qr' %}?amount=${encodeURIComponent(entered.toFixed(2))}&note={{ member.member_id }}`;
+      }
+    } else {
+      if (bdPlan) bdPlan.textContent = 'Select a plan';
+      if (bdTotal) bdTotal.textContent = '—';
+      if (bdCustomNote) bdCustomNote.classList.add('hidden');
+    }
+  }
+  if (planSel) {
+    planSel.addEventListener('change', () => updateBreakdown(true));
+  }
+  if (amtInput) {
+    amtInput.addEventListener('input', () => updateBreakdown(false));
+  }
+  updateBreakdown(false);
+</script>
+{% endblock %}

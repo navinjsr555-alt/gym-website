@@ -224,6 +224,16 @@ class BillingRenewalTransactionTests(TestCase):
         self.client.force_login(self.admin)
         self.assertEqual(self.client.get(reverse("dashboard:settings")).status_code, 200)
 
+        # When UPI ID is configured, payment page renders static QR with dynamic UPI fallback
+        cfg.upi_id = "mohanpurjc@okicici"
+        cfg.upi_name = "Navin JSR"
+        cfg.save()
+        self.client.force_login(self.member_user_a)
+        configured_res = self.client.get(reverse("billing:renew"))
+        self.assertContains(configured_res, "/static/images/akash_fitness_qr.jpg")
+        self.assertContains(configured_res, "mohanpurjc@okicici")
+        self.assertContains(configured_res, reverse("billing:upi_qr"))
+
     def test_manual_qr_submission_stays_pending_until_admin_approves(self):
         new_user = User.objects.create_user(
             username="new_joiner", password="password123", role=User.Role.MEMBER

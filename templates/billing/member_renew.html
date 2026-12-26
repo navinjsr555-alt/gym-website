@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load humanize %}
+{% load humanize static %}
 {% block title %}{% if is_new_admission %}Complete Admission{% else %}Renew Membership{% endif %}{% endblock %}
 {% block page_title %}{% if is_new_admission %}New Admission Payment{% else %}Renew Membership via UPI / QR{% endif %}{% endblock %}
 {% block content %}
@@ -46,23 +46,25 @@
 {% endif %}
 
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-  <!-- Real UPI QR Card (NO hardcoded demo fallback) -->
+  <!-- Real UPI QR Card served via static/WhiteNoise with UPI ID fallback -->
   <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm text-center">
     <p class="text-xs font-bold uppercase tracking-wider text-indigo-600">Step 1 · Scan &amp; Pay</p>
     <h2 class="mt-1 text-lg font-extrabold text-slate-900">{{ GYM_UPI_NAME|default:GYM_NAME }}</h2>
 
-    {% if GYM_UPI_QR_URL %}
+    {% if GYM_UPI_QR_URL or GYM_UPI_ID %}
       {% if GYM_UPI_ID %}<p class="text-xs text-slate-500 font-mono mt-0.5">UPI ID: {{ GYM_UPI_ID }}</p>{% endif %}
       <div class="my-5 inline-block rounded-2xl border-2 border-indigo-100 bg-slate-50 p-3">
-        <img src="{{ GYM_UPI_QR_URL }}" alt="{{ GYM_NAME }} Payment QR Code" class="mx-auto max-h-72 rounded-lg bg-white p-1 object-contain">
+        <img
+          src="{% static 'images/akash_fitness_qr.jpg' %}"
+          {% if GYM_UPI_ID %}onerror="this.onerror=null;this.src='{% url 'billing:upi_qr' %}?note={{ member.member_id }}';"{% endif %}
+          alt="{{ GYM_NAME }} Payment QR Code"
+          class="mx-auto max-h-72 rounded-lg bg-white p-1 object-contain"
+        >
       </div>
       <p class="text-xs text-slate-600">Scan this official {{ GYM_NAME }} QR with any UPI app, pay the exact amount shown on the right, then submit your 12-digit UTR &amp; screenshot.</p>
-    {% elif GYM_UPI_ID %}
-      <p class="text-xs text-slate-500 font-mono mt-0.5">UPI ID: {{ GYM_UPI_ID }}</p>
-      <div class="my-5 inline-block rounded-2xl border-2 border-indigo-100 bg-slate-50 p-4">
-        <img id="upi-qr-img" src="{% url 'billing:upi_qr' %}?note={{ member.member_id }}" alt="UPI QR Code" class="mx-auto h-52 w-52 rounded-lg bg-white p-1">
-      </div>
-      <p class="text-xs text-slate-600">Selecting a plan updates this QR code with the exact payable amount.</p>
+      {% if GYM_UPI_ID %}
+      <p class="mt-2 text-[11px] text-slate-500">Or pay directly to UPI ID: <code class="font-mono font-semibold text-slate-800">{{ GYM_UPI_ID }}</code></p>
+      {% endif %}
     {% else %}
       <div class="my-6 rounded-2xl border border-dashed border-amber-300 bg-amber-50 p-8 text-center">
         <p class="text-sm font-bold text-amber-900">Payment QR Not Configured Yet</p>

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load humanize %}
+{% load humanize static %}
 {% block title %}Gym & QR Settings{% endblock %}
 {% block page_title %}Gym Branding, UPI QR &amp; Admission Fee Settings{% endblock %}
 {% block content %}
@@ -57,14 +57,15 @@
   <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm self-start text-center">
     <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Current Payment QR Preview</p>
     <h3 class="mt-1 text-base font-extrabold text-slate-900">{{ cfg.gym_name }}</h3>
-    {% if cfg.upi_qr_image %}
-      <img src="{{ cfg.upi_qr_image.url }}" alt="Payment QR" class="mx-auto my-4 max-h-64 rounded-xl border border-slate-200 bg-white p-2 object-contain">
+    {% if cfg.upi_qr_image or cfg.upi_id %}
+      <img
+        src="{% static 'images/akash_fitness_qr.jpg' %}"
+        {% if cfg.upi_id %}onerror="this.onerror=null;this.src='{% url 'billing:upi_qr' %}?note={{ cfg.gym_name|urlencode }}';"{% endif %}
+        alt="Payment QR"
+        class="mx-auto my-4 max-h-64 rounded-xl border border-slate-200 bg-white p-2 object-contain"
+      >
       {% if cfg.upi_id %}<p class="font-mono text-xs font-semibold text-slate-700">UPI ID: {{ cfg.upi_id }}</p>{% endif %}
       {% if cfg.upi_name %}<p class="text-xs text-slate-500">{{ cfg.upi_name }}</p>{% endif %}
-    {% elif cfg.upi_id %}
-      <img src="{% url 'billing:upi_qr' %}?note={{ cfg.gym_name|urlencode }}" alt="Generated UPI QR" class="mx-auto my-4 h-48 w-48 rounded-xl border border-slate-200 bg-white p-2">
-      <p class="font-mono text-xs font-semibold text-slate-700">UPI ID: {{ cfg.upi_id }}</p>
-      <p class="text-[11px] text-slate-400 mt-1">Auto-generated from configured UPI ID</p>
     {% else %}
       <div class="my-5 rounded-xl border border-dashed border-amber-300 bg-amber-50 p-6 text-xs text-amber-800">
         No payment QR code or UPI ID is configured yet. Upload your real QR image or enter a UPI ID on the left.

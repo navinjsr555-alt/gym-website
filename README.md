@@ -1,0 +1,173 @@
+# Akash Fitness — Gym ERP & Supplement Store
+
+A production-ready, client-handover-grade full-stack **Gym ERP & Supplement Store** built with **Python, Django 5.2, PostgreSQL (Supabase-ready), Tailwind CSS, and Flowbite**. Designed for **300–400+ active members** with indexed database queries, role-based access control (RBAC), atomic financial/inventory transactions, printable receipts, QR check-in, and zero spreadsheet dependencies.
+
+---
+
+## Key Features
+
+- **Role-Based Access Control (`apps.accounts`)**: Admin / Gym Owner, Reception / Staff, and Member portal logins, password reset workflow, profile management, and staff account toggle.
+- **Members & Membership Plans (`apps.members`)**: Collision-free `member_id` generation (`GYM-YYYY-0001`), emergency contact, plan assignment, computed status (`active`, `expiring_soon`, `expired`, `suspended`), indexed fast search/filter, CSV & Excel (`.xlsx`) exports, and printable QR ID cards.
+- **Attendance Tracking (`apps.attendance`)**: Fast check-in/check-out terminal by Member ID, phone number, or QR payload (`GYMERP:<member_id>`), daily log with date selector, live duration calculation, and prominent visual alerts for expired/suspended members.
+- **Fees & QR Renewal Workflow (`apps.billing`)**: Configurable real UPI QR image upload and UPI ID via **Gym & QR Settings** (`/settings/`) or `.env` (no hardcoded demo QR; shows a clear notice if unconfigured), manual UTR/reference & screenshot approval workflow (no automated payment webhooks), conditional unique UTR constraint, **admission fee logic** (New Admission = Plan + one-time ₹1,000 admission fee, e.g. Monthly ₹1,000 + ₹1,000 = ₹2,000; Renewals = Plan fee only), **atomic `transaction.atomic()` + `select_for_update()` expiry extension**, and itemized printable/PDF-ready receipts.
+- **Supplement Store & Inventory (`apps.store`)**: Categories (`Protein`, `Creatine`, `Pre-Workout`, `Accessories`), optional variants/SKUs, image uploads via storage path/URL (never DB blobs), low-stock badges, `+/-` stock adjustment with immutable `StockMovement` audit log, member cart/checkout, **atomic stock deduction on order placement** with automatic rollback on insufficient stock, and **idempotent stock restoration on cancellation**.
+- **Dashboard & Optional Automation (`apps.dashboard`)**: Executive KPI cards (active members, expiring soon, monthly revenue split, pending QR approvals, low-stock items), **Gym & QR Settings** (`/settings/` — editable live by Admin for branding, contact details, UPI ID, real QR image upload, and one-time admission fee), daily CSV export, and optional token-authenticated JSON endpoints (`/api/summary/` and `/api/expiring/`) for external tools like n8n.
+
+---
+
+## Project Structure
+
+```text
+gym_erp/
+├── manage.py
+├── requirements.txt
+├── .env.example
+├── .gitignore
+├── config/
+│   ├── settings.py          # Reads .env & DATABASE_URL (PostgreSQL/Supabase + SQLite fallback)
+│   ├── urls.py
+│   ├── wsgi.py
+│   └── asgi.py
+├── apps/
+│   ├── accounts/            # Custom User (ADMIN, STAFF, MEMBER), auth, RBAC mixins/decorators
+│   ├── members/             # MembershipPlan, Member, MemberSequence, CSV/XLSX export
+│   ├── attendance/          # Attendance check-in/out desk, QR PNG endpoint
+│   ├── billing/             # Payment, atomic approve/reject services, UPI QR & receipt views
+│   ├── store/               # Category, Product, ProductVariant, StockMovement, Cart, Order
+│   └── dashboard/           # Role-aware KPIs, automation JSON APIs, seed_gym_erp command
+├── templates/               # Tailwind CSS + Flowbite CDN responsive templates (dark sidebar)
+├── static/css/app.css       # Print stylesheet & subtle overrides
+└── media/                   # Uploaded product images & payment screenshots (gitignored)
+```
+
+---
+
+## 1. Local Setup (Quick Start)
+
+```bash
+cd gym_erp
+
+# Create & activate virtual environment (already created if running from handover workspace)
+python3 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+
+# Install dependencies
+pip install -r requirements.txt
+
+# Configure environment
+cp .env.example .env
+# Edit .env and set a strong SECRET_KEY
+
+# Run migrations
+python manage.py migrate
+
+# Seed sample plans, users, members, payments, attendance & supplement inventory
+python manage.py seed_gym_erp --members 40
+# For load-testing with 350 members:
+# python manage.py seed_gym_erp --members 350
+
+# Collect static assets
+python manage.py collectstatic --noinput
+
+# Start local dev server
+python manage.py runserver
+```
+
+Visit `http://127.0.0.1:8000/`.
+
+### Admin & Demo Credentials
+The public login page does **not** display any credentials. Create your production owner account with:
+```bash
+python manage.py createsuperuser
+```
+For local/staging testing only, `seed_gym_erp` ensures `admin` / `staff` / `member` exist — **change their passwords or delete unused test accounts before live client handover.**
+
+---
+
+## 2. Connecting to Supabase PostgreSQL
+
+`config/settings.py` automatically uses PostgreSQL whenever `DATABASE_URL` is set, and falls back to local `db.sqlite3` only when `DATABASE_URL` is blank.
+
+1. In your **Supabase Dashboard**, open **Project Settings → Database → Connection string**.
+2. Copy the **Transaction Pooler** URI (port `6543`, recommended for cloud deployments) or **Session Pooler** URI (port `5432`).
+3. Set these variables in your `.env` (or hosting provider's environment settings):
+
+```env
+DATABASE_URL=postgresql://postgres.<project-ref>:<DB-PASSWORD>@aws-0-<region>.pooler.supabase.com:6543/postgres?sslmode=require
+DB_SSL_REQUIRE=True
+DB_CONN_MAX_AGE=60
+DB_DISABLE_SERVER_SIDE_CURSORS=True
+```
+
+4. Run migrations & create your production admin:
+
+```bash
+python manage.py migrate
+python manage.py createsuperuser
+```
+
+---
+
+## 3. Running Automated Tests
+
+```bash
+python manage.py test apps.billing apps.store apps.dashboard -v 2
+```
+
+Tests verify:
+- Atomic QR renewal expiry calculation (expired starts from today; active extends from existing expiry without losing days).
+- Prevention of double payment approval and duplicate active UTR references.
+- Rejection leaves membership expiry untouched.
+- Atomic supplement order placement deducts stock across simple products and variants and rolls back completely if any line item lacks stock.
+- Order cancellation restores stock **exactly once** and logs `StockMovement` audit entries.
+- Negative manual stock adjustment protection.
+- RBAC boundaries across Admin, Staff, and Member views.
+- Expired-member attendance alert and optional automation API token authentication.
+
+---
+
+## 4. Optional Automation Endpoints (n8n / Cron)
+
+No external automation is required for the ERP to operate. If you later wish to connect **n8n** or a scheduled script (e.g., WhatsApp expiry reminders):
+
+1. Set `AUTOMATION_API_KEY=<strong-random-token>` in `.env`.
+2. Call with header `X-API-Key: <strong-random-token>`:
+   - `GET /api/summary/` — Daily KPI snapshot JSON.
+   - `GET /api/expiring/?days=7` — List of members expiring in the next `N` days.
+
+---
+
+## 5. Production Deployment & Backups
+
+### Recommended Production Settings
+```env
+DEBUG=False
+SECRET_KEY=<generate-50+-random-chars>
+ALLOWED_HOSTS=erp.yourgymdomain.com
+CSRF_TRUSTED_ORIGINS=https://erp.yourgymdomain.com
+```
+Run with Gunicorn:
+```bash
+gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3
+```
+Serve `MEDIA_ROOT` via Nginx or configure S3/Supabase Storage (`django-storages`) for persistent uploaded product images and payment screenshots across ephemeral container restarts.
+
+### Database Backups
+- **Supabase PostgreSQL:** Automated daily backups are built into Supabase Pro; for manual snapshots run:
+  ```bash
+  pg_dump "$DATABASE_URL" -Fc -f "backup_$(date +%Y%m%d).dump"
+  ```
+- **Local SQLite Dev:** Copy `db.sqlite3` and the `media/` directory.
+- **CSV / Excel Exports:** Admins and Staff can download filtered member sheets directly from `/members/` and daily KPI CSVs from `/reports/daily.csv`.
+
+---
+
+## 6. Client Handover Checklist
+
+- [ ] Replace `SECRET_KEY`, set `DEBUG=False`, configure `ALLOWED_HOSTS` & `CSRF_TRUSTED_ORIGINS`.
+- [ ] Update gym branding in `.env` (`GYM_NAME`, `GYM_PHONE`, `GYM_EMAIL`, `GYM_ADDRESS`, `GYM_UPI_ID`, `GYM_UPI_NAME`, `CURRENCY_SYMBOL`).
+- [ ] Configure real SMTP credentials (`EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`) for password reset emails.
+- [ ] Connect production `DATABASE_URL` (Supabase PostgreSQL) and run `python manage.py migrate`.
+- [ ] Create real owner account via `createsuperuser` and remove demo accounts (`admin`, `staff`, `member`).
+- [ ] Verify automated backup schedule for both database and `media/` uploads.
+- [ ] Configure persistent object storage (S3 / Supabase Storage) if deploying on a stateless PaaS (Render/Railway/Fly.io).

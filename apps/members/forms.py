@@ -8,15 +8,17 @@ CHECK_CLS = "h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-
 
 
 class MemberForm(forms.ModelForm):
-    create_portal_login = forms.BooleanField(
-        required=False,
-        label="Create member portal login",
-        widget=forms.CheckboxInput(attrs={"class": CHECK_CLS}),
-    )
     portal_password = forms.CharField(
         required=False,
-        label="Initial portal password (defaults to phone number)",
-        widget=forms.PasswordInput(attrs={"class": INPUT_CLS, "placeholder": "Leave blank to use phone number"}),
+        label="Initial Portal Password (optional)",
+        help_text="Leave blank to auto-generate a secure temporary password shown once after saving.",
+        widget=forms.PasswordInput(
+            attrs={
+                "class": INPUT_CLS,
+                "placeholder": "Leave blank to auto-generate secure password",
+                "autocomplete": "new-password",
+            }
+        ),
     )
 
     class Meta:
@@ -61,6 +63,15 @@ class MemberForm(forms.ModelForm):
             today = timezone.localdate()
             self.fields["join_date"].initial = today
             self.fields["start_date"].initial = today
+        else:
+            # Never overwrite an existing member's password via the profile edit form
+            self.fields.pop("portal_password", None)
+
+    def clean_portal_password(self):
+        pw = (self.cleaned_data.get("portal_password") or "").strip()
+        if pw and len(pw) < 8:
+            raise forms.ValidationError("Initial portal password must be at least 8 characters (or leave blank to auto-generate).")
+        return pw
 
 
 class MembershipPlanForm(forms.ModelForm):

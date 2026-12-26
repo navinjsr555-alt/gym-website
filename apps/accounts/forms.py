@@ -8,7 +8,14 @@ INPUT_CLS = "block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 
 
 class StyledLoginForm(AuthenticationForm):
     username = forms.CharField(
-        widget=forms.TextInput(attrs={"class": INPUT_CLS, "placeholder": "Username", "autofocus": True})
+        label="Username, Email, or Member ID",
+        widget=forms.TextInput(
+            attrs={
+                "class": INPUT_CLS,
+                "placeholder": "Username, email, or GYM-2026-0001",
+                "autofocus": True,
+            }
+        ),
     )
     password = forms.CharField(
         widget=forms.PasswordInput(attrs={"class": INPUT_CLS, "placeholder": "••••••••"})

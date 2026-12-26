@@ -13,7 +13,7 @@
 <form method="post" class="mt-5 space-y-4">
   {% csrf_token %}
   <div>
-    <label for="{{ form.username.id_for_label }}" class="mb-1.5 block text-xs font-semibold text-slate-700">Username</label>
+    <label for="{{ form.username.id_for_label }}" class="mb-1.5 block text-xs font-semibold text-slate-700">{{ form.username.label }}</label>
     {{ form.username }}
   </div>
   <div>

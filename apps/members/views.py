@@ -18,6 +18,7 @@ from apps.billing.models import Payment
 
 from .forms import MemberForm, MembershipPlanForm
 from .models import Member, MembershipPlan
+from .services import provision_member_user
 
 
 def _filtered_members_queryset(request):
@@ -84,23 +85,23 @@ def member_create_view(request):
                     member.expiry_date = member.start_date + timedelta(days=member.plan.duration_days)
                 member.save()
 
-                if form.cleaned_data.get("create_portal_login"):
-                    username = member.member_id.lower().replace("-", "")
-                    raw_pw = form.cleaned_data.get("portal_password") or member.phone.replace(" ", "")
-                    user = User.objects.create_user(
-                        username=username,
-                        email=member.email or "",
-                        password=raw_pw,
-                        first_name=member.full_name.split()[0][:150],
-                        last_name=" ".join(member.full_name.split()[1:])[:150],
-                        phone=member.phone,
-                        role=User.Role.MEMBER,
-                    )
-                    member.user = user
-                    member.save(update_fields=["user"])
-                    messages.info(request, f"Portal login created: username '{username}'.")
+                user, temp_password, created = provision_member_user(
+                    member,
+                    raw_password=form.cleaned_data.get("portal_password") or None,
+                )
 
-            messages.success(request, f"Member {member.member_id} ({member.full_name}) added successfully.")
+            if created and temp_password:
+                # Store credentials once in session so reception can copy them on the detail screen
+                request.session[f"new_member_creds_{member.pk}"] = {
+                    "username": user.username,
+                    "member_id": member.member_id,
+                    "email": member.email,
+                    "temp_password": temp_password,
+                }
+            messages.success(
+                request,
+                f"Member {member.member_id} ({member.full_name}) added with portal login '{user.username}'.",
+            )
             return redirect("members:detail", pk=member.pk)
     else:
         form = MemberForm()
@@ -110,6 +111,7 @@ def member_create_view(request):
 @staff_required
 def member_detail_view(request, pk):
     member = get_object_or_404(Member.objects.select_related("plan", "user").with_status(), pk=pk)
+    new_credentials = request.session.pop(f"new_member_creds_{member.pk}", None)
     recent_payments = Payment.objects.filter(member=member).select_related("plan", "verified_by")[:12]
     recent_attendance = Attendance.objects.filter(member=member).select_related("recorded_by")[:15]
     plans = MembershipPlan.objects.filter(is_active=True)
@@ -118,6 +120,7 @@ def member_detail_view(request, pk):
         "members/member_detail.html",
         {
             "member": member,
+            "new_credentials": new_credentials,
             "recent_payments": recent_payments,
             "recent_attendance": recent_attendance,
             "plans": plans,

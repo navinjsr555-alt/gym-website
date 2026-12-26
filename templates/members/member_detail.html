@@ -8,6 +8,43 @@
 {% endblock %}
 
 {% block content %}
+{% if new_credentials %}
+<div class="mb-6 rounded-2xl border-2 border-emerald-400 bg-emerald-50 p-5 shadow-sm no-print">
+  <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+    <div>
+      <span class="inline-flex items-center rounded-full bg-emerald-200 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-950">Shown Once Only — Copy Now</span>
+      <h2 class="mt-2 text-base font-extrabold text-slate-900">Member Portal Login Credentials Created</h2>
+      <p class="mt-0.5 text-xs text-emerald-900">
+        Share these details with <strong>{{ member.full_name }}</strong> so they can sign in at <code class="font-mono font-semibold">/accounts/login/</code> and ask them to change/reset their password after first login. This temporary password will <strong>not</strong> be shown again after refreshing this page.
+      </p>
+      <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div class="rounded-xl border border-emerald-200 bg-white px-3.5 py-2.5">
+          <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Username</p>
+          <div class="mt-1 flex items-center justify-between gap-2">
+            <code id="cred-username" class="font-mono text-sm font-extrabold text-slate-900">{{ new_credentials.username }}</code>
+            <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('cred-username').innerText); this.innerText='Copied!'" class="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-200">Copy</button>
+          </div>
+        </div>
+        <div class="rounded-xl border border-emerald-200 bg-white px-3.5 py-2.5">
+          <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Member ID (also works)</p>
+          <div class="mt-1 flex items-center justify-between gap-2">
+            <code id="cred-member-id" class="font-mono text-sm font-extrabold text-indigo-700">{{ new_credentials.member_id }}</code>
+            <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('cred-member-id').innerText); this.innerText='Copied!'" class="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-200">Copy</button>
+          </div>
+        </div>
+        <div class="rounded-xl border border-emerald-200 bg-white px-3.5 py-2.5">
+          <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Temporary Password</p>
+          <div class="mt-1 flex items-center justify-between gap-2">
+            <code id="cred-password" class="font-mono text-sm font-extrabold text-rose-700">{{ new_credentials.temp_password }}</code>
+            <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('cred-password').innerText); this.innerText='Copied!'" class="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-200">Copy</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
   <!-- Left Profile + QR Card -->
   <div class="space-y-6">
@@ -24,6 +61,7 @@
       <dl class="mt-6 space-y-2.5 text-sm border-t border-slate-100 pt-4">
         <div class="flex justify-between"><dt class="text-slate-500">Phone</dt><dd class="font-medium text-slate-900">{{ member.phone }}</dd></div>
         <div class="flex justify-between"><dt class="text-slate-500">Email</dt><dd class="font-medium text-slate-900">{{ member.email|default:"—" }}</dd></div>
+        <div class="flex justify-between"><dt class="text-slate-500">Portal Login</dt><dd class="font-mono text-xs font-semibold {% if member.user %}text-emerald-700{% else %}text-amber-700{% endif %}">{% if member.user %}{{ member.user.username }}{% else %}Not linked{% endif %}</dd></div>
         <div class="flex justify-between"><dt class="text-slate-500">Plan</dt><dd class="font-semibold text-indigo-700">{{ member.plan.name|default:"—" }}</dd></div>
         <div class="flex justify-between"><dt class="text-slate-500">Join Date</dt><dd class="font-medium text-slate-900">{{ member.join_date|date:"d M Y" }}</dd></div>
         <div class="flex justify-between"><dt class="text-slate-500">Start Date</dt><dd class="font-medium text-slate-900">{{ member.start_date|date:"d M Y"|default:"—" }}</dd></div>

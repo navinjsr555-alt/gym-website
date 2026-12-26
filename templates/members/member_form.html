@@ -69,14 +69,14 @@
     </div>
 
     {% if not member %}
-    <div class="border-t border-slate-100 pt-5 rounded-xl bg-slate-50 p-4">
-      <div class="flex items-center gap-2 mb-2">
-        {{ form.create_portal_login }}
-        <label for="{{ form.create_portal_login.id_for_label }}" class="text-xs font-bold text-slate-800">Create Member Portal Login</label>
-      </div>
+    <div class="border-t border-slate-100 pt-5 rounded-xl border border-indigo-100 bg-indigo-50/60 p-4">
+      <p class="text-xs font-bold text-indigo-900 mb-1">Member Portal Login (Created Automatically)</p>
+      <p class="text-[11px] text-indigo-800/80 mb-3">A linked member account (<code class="font-mono">is_active=True</code>, non-staff) is automatically generated on save. The username and temporary password will be shown once on the next screen for you to share.</p>
       <div>
-        <label class="mb-1 block text-xs font-medium text-slate-600">{{ form.portal_password.label }}</label>
+        <label for="{{ form.portal_password.id_for_label }}" class="mb-1 block text-xs font-semibold text-slate-700">{{ form.portal_password.label }}</label>
         {{ form.portal_password }}
+        {% if form.portal_password.help_text %}<p class="mt-1 text-[11px] text-slate-500">{{ form.portal_password.help_text }}</p>{% endif %}
+        {% if form.portal_password.errors %}<p class="mt-1 text-xs text-rose-600">{{ form.portal_password.errors.0 }}</p>{% endif %}
       </div>
     </div>
     {% endif %}

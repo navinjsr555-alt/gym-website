@@ -29,13 +29,38 @@
   <div class="lg:col-span-2 rounded-2xl bg-slate-900 p-6 text-white shadow-sm">
     <h2 class="text-sm font-bold text-indigo-300 uppercase tracking-wider">Instant Check-In / Check-Out</h2>
     <p class="mt-1 text-xs text-slate-300">Enter Member ID (<span class="font-mono">GYM-2026-0001</span>), phone number, or scan a QR payload (<span class="font-mono">GYMERP:...</span>).</p>
-    <form method="post" class="mt-4 flex flex-col sm:flex-row gap-3">
+    <form id="attendance-checkin-form" method="post" class="mt-4 flex flex-col gap-3">
       {% csrf_token %}
-      <input type="text" name="identifier" autofocus required placeholder="Scan QR or type Member ID / Phone..."
+      <div class="flex flex-col gap-3 sm:flex-row">
+        <input id="attendance-identifier" type="text" name="identifier" autofocus required placeholder="Scan QR or type Member ID / Phone..."
         class="flex-1 rounded-xl border-0 bg-white px-4 py-3 text-base font-medium text-slate-900 placeholder-slate-400 focus:ring-4 focus:ring-indigo-500/40">
-      <button type="submit" class="rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white hover:bg-indigo-500 transition">
-        Check In / Out
-      </button>
+        <div class="flex flex-col gap-3 sm:flex-row">
+          <button id="attendance-camera-toggle" type="button" aria-expanded="false" aria-controls="attendance-camera-panel"
+            class="rounded-xl border border-indigo-300 bg-slate-800 px-4 py-3 text-sm font-bold text-indigo-100 hover:bg-slate-700 transition">
+            Scan with Camera
+          </button>
+          <button id="attendance-submit" type="submit" class="rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white hover:bg-indigo-500 transition">
+            Check In / Out
+          </button>
+        </div>
+      </div>
+
+      <section id="attendance-camera-panel" class="hidden rounded-xl border border-slate-700 bg-slate-800/80 p-4" aria-label="Camera QR scanner">
+        <div class="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p class="text-sm font-semibold text-white">Scan member QR code</p>
+            <p id="attendance-camera-status" class="mt-1 text-xs text-slate-300" role="status" aria-live="polite">Starting camera…</p>
+          </div>
+          <label for="attendance-camera-facing" class="flex items-center gap-2 text-xs font-semibold text-slate-200">
+            Camera
+            <select id="attendance-camera-facing" class="rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-xs font-semibold text-white focus:ring-2 focus:ring-indigo-400">
+              <option value="environment">Rear Camera</option>
+              <option value="user">Front Camera</option>
+            </select>
+          </label>
+        </div>
+        <div id="attendance-qr-reader" class="mx-auto w-full max-w-xl overflow-hidden rounded-lg bg-slate-950"></div>
+      </section>
     </form>
   </div>
 
@@ -113,4 +138,166 @@
     </table>
   </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+  (() => {
+    const form = document.getElementById("attendance-checkin-form");
+    const identifierInput = document.getElementById("attendance-identifier");
+    const submitButton = document.getElementById("attendance-submit");
+    const toggleButton = document.getElementById("attendance-camera-toggle");
+    const cameraPanel = document.getElementById("attendance-camera-panel");
+    const cameraFacing = document.getElementById("attendance-camera-facing");
+    const cameraStatus = document.getElementById("attendance-camera-status");
+
+    if (!form || !window.Html5Qrcode) {
+      if (toggleButton) {
+        toggleButton.disabled = true;
+        toggleButton.title = "The camera scanner library could not be loaded.";
+      }
+      return;
+    }
+
+    const scanner = new Html5Qrcode("attendance-qr-reader");
+    const scanConfig = { fps: 10, qrbox: { width: 250, height: 250 }, aspectRatio: 1 };
+    let cameraRunning = false;
+    let cameraStarting = false;
+    let stopRequested = false;
+    let scanSubmitted = false;
+    let lastScannedValue = "";
+    let lastScannedAt = 0;
+
+    function playConfirmationBeep() {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        const audioContext = new AudioContextClass();
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = 880;
+        gain.gain.setValueAtTime(0.0001, audioContext.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.12, audioContext.currentTime + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.16);
+        oscillator.connect(gain);
+        gain.connect(audioContext.destination);
+        oscillator.start();
+        oscillator.stop(audioContext.currentTime + 0.17);
+        oscillator.onended = () => audioContext.close();
+      } catch (error) {
+        // Audio is a convenience; scanning and check-in still work when muted or blocked.
+      }
+    }
+
+    function handleScan(decodedText) {
+      const value = decodedText.trim();
+      if (!value || scanSubmitted || stopRequested) return;
+
+      const now = Date.now();
+      if (value === lastScannedValue && now - lastScannedAt < 3000) return;
+      lastScannedValue = value;
+      lastScannedAt = now;
+
+      scanSubmitted = true;
+      identifierInput.value = value;
+      playConfirmationBeep();
+      cameraStatus.textContent = "QR code detected. Submitting check-in / check-out…";
+      form.requestSubmit(submitButton);
+    }
+
+    async function startCamera() {
+      if (cameraRunning || cameraStarting) return;
+      cameraStarting = true;
+      stopRequested = false;
+      cameraFacing.disabled = true;
+      cameraPanel.classList.remove("hidden");
+      toggleButton.textContent = "Stop Camera";
+      toggleButton.setAttribute("aria-expanded", "true");
+      cameraStatus.textContent = "Requesting camera access…";
+
+      try {
+        await scanner.start(
+          { facingMode: cameraFacing.value },
+          scanConfig,
+          handleScan,
+          () => {}
+        );
+        cameraRunning = true;
+        if (stopRequested) {
+          await scanner.stop();
+          scanner.clear();
+          cameraRunning = false;
+          stopRequested = false;
+          cameraPanel.classList.add("hidden");
+          toggleButton.textContent = "Scan with Camera";
+          toggleButton.setAttribute("aria-expanded", "false");
+          cameraStatus.textContent = "Camera stopped.";
+          return;
+        }
+        cameraStatus.textContent = "Point the camera at a member QR code.";
+      } catch (error) {
+        cameraStatus.textContent = error && error.message
+          ? `Could not start the camera: ${error.message}`
+          : "Could not start the camera. Allow camera access and try again.";
+        toggleButton.textContent = "Scan with Camera";
+        toggleButton.setAttribute("aria-expanded", "false");
+        cameraPanel.classList.add("hidden");
+      } finally {
+        cameraStarting = false;
+        cameraFacing.disabled = false;
+      }
+    }
+
+    async function stopCamera() {
+      if (cameraStarting) {
+        stopRequested = true;
+        cameraStatus.textContent = "Stopping camera after the access request finishes…";
+        return;
+      }
+      if (cameraRunning) {
+        try {
+          await scanner.stop();
+          scanner.clear();
+        } catch (error) {
+          // The camera may already have stopped after a permission or device change.
+        }
+      }
+      cameraRunning = false;
+      cameraPanel.classList.add("hidden");
+      toggleButton.textContent = "Scan with Camera";
+      toggleButton.setAttribute("aria-expanded", "false");
+      cameraStatus.textContent = "Camera stopped.";
+    }
+
+    toggleButton.addEventListener("click", () => {
+      if (cameraRunning || cameraStarting) {
+        stopCamera();
+      } else {
+        startCamera();
+      }
+    });
+
+    cameraFacing.addEventListener("change", async () => {
+      if (!cameraRunning) return;
+      cameraStatus.textContent = "Switching camera…";
+      try {
+        await scanner.stop();
+        cameraRunning = false;
+        await scanner.start(
+          { facingMode: cameraFacing.value },
+          scanConfig,
+          handleScan,
+          () => {}
+        );
+        cameraRunning = true;
+        cameraStatus.textContent = "Point the camera at a member QR code.";
+      } catch (error) {
+        cameraRunning = false;
+        cameraStatus.textContent = "Could not switch camera. Try the other camera option or restart the scanner.";
+      }
+    });
+  })();
+</script>
 {% endblock %}

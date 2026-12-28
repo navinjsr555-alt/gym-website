@@ -8,6 +8,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import F, Sum
 from django.db import transaction
+from django.db.utils import OperationalError, ProgrammingError
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -253,7 +254,14 @@ def export_daily_report_csv_view(request):
 
 @admin_required
 def gym_settings_view(request):
-    cfg = GymSettings.get_solo()
+    try:
+        cfg = GymSettings.get_solo()
+    except (OperationalError, ProgrammingError):
+        logger.exception("Gym settings are unavailable; verify dashboard migrations were applied.")
+        return HttpResponse(
+            "Gym & QR settings are temporarily unavailable. Please verify database migrations.",
+            status=503,
+        )
     if request.method == "POST":
         form = GymSettingsForm(request.POST, request.FILES, instance=cfg)
         if form.is_valid():

@@ -2,6 +2,7 @@
 {% load humanize %}
 {% block title %}Order {{ order.order_number }}{% endblock %}
 {% block page_title %}Order {{ order.order_number }}{% endblock %}
+{% block body_class %}storefront-body{% endblock %}
 {% block content %}
 <div class="mb-4"><a href="{% url 'store:orders' %}" class="text-xs font-semibold text-indigo-600 hover:underline">&larr; Back to Orders</a></div>
 

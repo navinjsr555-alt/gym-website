@@ -8,7 +8,7 @@ from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.core.files.base import ContentFile
 from django.core.files.storage import Storage
-from django.utils._os import validate_file_name
+from django.core.files.utils import validate_file_name
 
 
 class SupabaseStorage(Storage):

@@ -260,6 +260,13 @@
 
 .showcase-page #equipment {
   background: #06070a;
+  width: 100%;
+  max-width: none;
+}
+
+.showcase-page #equipment .equipment-swiper {
+  overflow-x: clip;
+  overflow-y: visible;
 }
 
 .showcase-page #gallery,

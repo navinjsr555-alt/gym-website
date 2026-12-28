@@ -1,6 +1,5 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.backends import ModelBackend
-from django.db.models import Q
 
 UserModel = get_user_model()
 
@@ -19,46 +18,55 @@ class MemberIdentifierAuthBackend(ModelBackend):
         if username is None or password is None:
             return None
 
-        identifier = username.strip()
+        identifier = str(username).strip()
         if not identifier:
             return None
 
         user = None
-        # 1. Exact username lookup (fast primary path)
+        member_identifier = False
+
+        # Prefer an exact username match, then permit a unique case-insensitive match.
         try:
             user = UserModel._default_manager.get_by_natural_key(identifier)
         except UserModel.DoesNotExist:
             pass
+        if user is None:
+            username_matches = list(UserModel._default_manager.filter(username__iexact=identifier)[:2])
+            if len(username_matches) == 1:
+                user = username_matches[0]
 
-        # 2. Case-insensitive email lookup (only when unambiguous)
+        # Email is accepted only when it identifies one account.
         if user is None and "@" in identifier:
             matches = list(UserModel._default_manager.filter(email__iexact=identifier)[:2])
             if len(matches) == 1:
                 user = matches[0]
 
-        # 3. Case-insensitive Member ID lookup (e.g. GYM-2026-0001 or gym20260001)
+        # A Member ID may sign in only to its linked member-role account.
         if user is None:
             from apps.members.models import Member
 
-            compact = identifier.replace("-", "").replace(" ", "").lower()
             member = (
                 Member.objects.select_related("user")
                 .filter(user__isnull=False)
-                .filter(Q(member_id__iexact=identifier))
+                .filter(member_id__iexact=identifier)
                 .first()
             )
             if member is not None:
                 user = member.user
-            elif compact != identifier.lower():
-                user = UserModel._default_manager.filter(username__iexact=compact).first()
-            else:
-                user = UserModel._default_manager.filter(username__iexact=identifier).first()
+                member_identifier = True
 
         if user is None:
             # Mitigate timing differences for non-existent users
             UserModel().set_password(password)
             return None
 
-        if user.check_password(password) and self.user_can_authenticate(user):
+        valid_role = user.is_superuser or user.role in UserModel.Role.values
+        valid_member_link = not member_identifier or user.is_member_role
+        if (
+            valid_role
+            and valid_member_link
+            and user.check_password(password)
+            and self.user_can_authenticate(user)
+        ):
             return user
         return None

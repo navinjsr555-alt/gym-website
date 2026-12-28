@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
@@ -74,6 +75,22 @@ def _login_showcase_context():
 
 class CustomLogoutView(auth_views.LogoutView):
     next_page = reverse_lazy("accounts:login")
+
+
+class PasswordResetDoneView(auth_views.PasswordResetDoneView):
+    template_name = "accounts/password_reset_done.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        backend = settings.EMAIL_BACKEND
+        is_console_backend = backend == "django.core.mail.backends.console.EmailBackend"
+        context["password_reset_console_backend"] = (
+            is_console_backend and settings.DEBUG
+        )
+        context["password_reset_delivery_disabled"] = (
+            backend == "django.core.mail.backends.dummy.EmailBackend" or (is_console_backend and not settings.DEBUG)
+        )
+        return context
 
 
 @login_required

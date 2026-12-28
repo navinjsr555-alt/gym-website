@@ -147,6 +147,14 @@ CSRF_TRUSTED_ORIGINS=https://erp.yourgymdomain.com
 SUPABASE_URL=https://<project-ref>.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=<server-only-service-role-key>
 SUPABASE_STORAGE_BUCKET=gym-media
+EMAIL_HOST=smtp.yourgymdomain.com
+EMAIL_PORT=587
+EMAIL_USE_TLS=True
+EMAIL_USE_SSL=False
+EMAIL_HOST_USER=<smtp-user>
+EMAIL_HOST_PASSWORD=<smtp-password>
+DEFAULT_FROM_EMAIL=no-reply@yourgymdomain.com
+# Leave EMAIL_BACKEND unset to select SMTP when EMAIL_HOST is set.
 ```
 Run with Gunicorn:
 ```bash
@@ -168,7 +176,7 @@ Set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_STORAGE_BUCKET` i
 
 - [ ] Replace `SECRET_KEY`, set `DEBUG=False`, configure `ALLOWED_HOSTS` & `CSRF_TRUSTED_ORIGINS`.
 - [ ] Update gym branding in `.env` (`GYM_NAME`, `GYM_PHONE`, `GYM_EMAIL`, `GYM_ADDRESS`, `GYM_UPI_ID`, `GYM_UPI_NAME`, `CURRENCY_SYMBOL`).
-- [ ] Configure real SMTP credentials (`EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`) for password reset emails.
+- [ ] Configure SMTP environment variables (`EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` or `EMAIL_USE_SSL`, and `DEFAULT_FROM_EMAIL`) for password reset emails. Leave `EMAIL_BACKEND` unset to select SMTP when `EMAIL_HOST` is configured.
 - [ ] Connect production `DATABASE_URL` (Supabase PostgreSQL) and run `python manage.py migrate`.
 - [ ] Create real owner account via `createsuperuser` and flush any staging test data before launch.
 - [ ] Configure branding, UPI ID, and real QR code image in `/settings/` (**Gym & QR Settings**).

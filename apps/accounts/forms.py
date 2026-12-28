@@ -14,12 +14,18 @@ class StyledLoginForm(AuthenticationForm):
                 "class": INPUT_CLS,
                 "placeholder": "Username, email, or GYM-2026-0001",
                 "autofocus": True,
+                "autocomplete": "username",
+                "autocapitalize": "none",
+                "spellcheck": "false",
             }
         ),
     )
     password = forms.CharField(
         widget=forms.PasswordInput(attrs={"class": INPUT_CLS, "placeholder": "••••••••"})
     )
+
+    def clean_username(self):
+        return self.cleaned_data["username"].strip()
 
 
 class StaffCreateForm(UserCreationForm):

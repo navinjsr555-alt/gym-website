@@ -11,7 +11,7 @@ A production-ready, client-handover-grade full-stack **Gym ERP & Supplement Stor
 - **Attendance Tracking (`apps.attendance`)**: Fast check-in/check-out terminal by Member ID, phone number, or QR payload (`GYMERP:<member_id>`), daily log with date selector, live duration calculation, and prominent visual alerts for expired/suspended members.
 - **Fees & QR Renewal Workflow (`apps.billing`)**: Configurable real UPI QR image upload and UPI ID via **Gym & QR Settings** (`/settings/`) or `.env` (no hardcoded demo QR; shows a clear notice if unconfigured), manual UTR/reference & screenshot approval workflow (no automated payment webhooks), conditional unique UTR constraint, **admission fee logic** (New Admission = Plan + one-time ₹1,000 admission fee, e.g. Monthly ₹1,000 + ₹1,000 = ₹2,000; Renewals = Plan fee only), **atomic `transaction.atomic()` + `select_for_update()` expiry extension**, and itemized printable/PDF-ready receipts.
 - **Supplement Store & Inventory (`apps.store`)**: Categories (`Protein`, `Creatine`, `Pre-Workout`, `Accessories`), optional variants/SKUs, image uploads via storage path/URL (never DB blobs), low-stock badges, `+/-` stock adjustment with immutable `StockMovement` audit log, member cart/checkout, **atomic stock deduction on order placement** with automatic rollback on insufficient stock, and **idempotent stock restoration on cancellation**.
-- **Dashboard & Optional Automation (`apps.dashboard`)**: Executive KPI cards (active members, expiring soon, monthly revenue split, pending QR approvals, low-stock items), **Gym & QR Settings** (`/settings/` — editable live by Admin for branding, contact details, UPI ID, real QR image upload, and one-time admission fee), daily CSV export, and optional token-authenticated JSON endpoints (`/api/summary/` and `/api/expiring/`) for external tools like n8n.
+- **Dashboard & Optional Automation (`apps.dashboard`)**: Executive KPI cards (active members, expiring soon, monthly revenue split, pending QR approvals, low-stock items), **Gym & QR Settings** (`/settings/`), a role-guarded **Website Content** editor (`/dashboard/website-content/`) for the sign-in showcase, daily CSV export, and optional token-authenticated JSON endpoints (`/api/summary/` and `/api/expiring/`) for external tools like n8n.
 
 ---
 
@@ -129,7 +129,7 @@ Tests verify:
 No external automation is required for the ERP to operate. If you later wish to connect **n8n** or a scheduled script (e.g., WhatsApp expiry reminders):
 
 1. Set `AUTOMATION_API_KEY=<strong-random-token>` in `.env`.
-2. Call with header `X-API-Key: <strong-random-token>`:
+2. Call with the `X-API-Key: <strong-random-token>` request header. Query-string API keys are not accepted:
    - `GET /api/summary/` — Daily KPI snapshot JSON.
    - `GET /api/expiring/?days=7` — List of members expiring in the next `N` days.
 
@@ -139,16 +139,20 @@ No external automation is required for the ERP to operate. If you later wish to 
 
 ### Recommended Production Settings
 ```env
+DJANGO_ENV=production
 DEBUG=False
 SECRET_KEY=<generate-50+-random-chars>
 ALLOWED_HOSTS=erp.yourgymdomain.com
 CSRF_TRUSTED_ORIGINS=https://erp.yourgymdomain.com
+SUPABASE_URL=https://<project-ref>.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=<server-only-service-role-key>
+SUPABASE_STORAGE_BUCKET=gym-media
 ```
 Run with Gunicorn:
 ```bash
 gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3
 ```
-Serve `MEDIA_ROOT` via Nginx or configure S3/Supabase Storage (`django-storages`) for persistent uploaded product images and payment screenshots across ephemeral container restarts.
+Set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_STORAGE_BUCKET` in Render. Create the named Supabase Storage bucket as private; the Django storage backend uploads and serves expiring signed URLs so payment screenshots are not publicly addressable. Production startup fails when these upload settings or `SECRET_KEY` are missing. Local development uses filesystem storage when Supabase credentials are absent.
 
 ### Database Backups
 - **Supabase PostgreSQL:** Automated daily backups are built into Supabase Pro; for manual snapshots run:
@@ -169,7 +173,8 @@ Serve `MEDIA_ROOT` via Nginx or configure S3/Supabase Storage (`django-storages`
 - [ ] Create real owner account via `createsuperuser` and flush any staging test data before launch.
 - [ ] Configure branding, UPI ID, and real QR code image in `/settings/` (**Gym & QR Settings**).
 - [ ] Verify automated backup schedule for both database and `media/` uploads.
-- [ ] Configure persistent object storage (S3 / Supabase Storage) if deploying on a stateless PaaS (Render/Railway/Fly.io).
+- [ ] Create a private Supabase Storage bucket and set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_STORAGE_BUCKET` in the production environment.
+- [ ] Populate `/dashboard/website-content/` with the actual gym owner, trainers, equipment, photos, and YouTube training videos.
 
 ---
 

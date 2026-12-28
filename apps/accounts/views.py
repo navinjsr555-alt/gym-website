@@ -1,9 +1,13 @@
 from django.contrib import messages
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
+from django.db.utils import OperationalError, ProgrammingError
 from django.shortcuts import get_object_or_404, redirect, render
+from django.templatetags.static import static
 from django.urls import reverse_lazy
+from types import SimpleNamespace
 
+from apps.dashboard.models import GymEquipment, GymGalleryPhoto, GymProfile, GymTrainer, GymTrainingVideo
 from .forms import ProfileForm, StaffCreateForm, StyledLoginForm
 from .models import User
 from .permissions import admin_required
@@ -13,6 +17,59 @@ class CustomLoginView(auth_views.LoginView):
     template_name = "accounts/login.html"
     authentication_form = StyledLoginForm
     redirect_authenticated_user = True
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update(_login_showcase_context())
+        return context
+
+
+DEFAULT_EQUIPMENT_SHOWCASE = [
+    "Treadmill", "Cross Trainer", "Upright Bike", "Recumbent Bike", "Rowing Ergometer",
+    "Stair Climber", "Ski Erg", "Air Bike", "Power Rack", "Smith Machine",
+    "Cable Crossover", "Lat Pulldown", "Seated Row", "Chest Press", "Incline Press",
+    "Pec Deck", "Leg Press", "Hack Squat", "Leg Extension", "Leg Curl",
+    "Hip Thrust", "Calf Raise", "Preacher Curl", "Triceps Pushdown", "Dumbbell Rack",
+    "Olympic Barbell", "Adjustable Bench", "Flat Bench", "Kettlebell Set", "Battle Ropes",
+    "Medicine Balls", "Functional Trainer",
+]
+
+
+def _login_showcase_context():
+    context = {
+        "website_profile": None,
+        "gallery_photos": [],
+        "trainers": [],
+        "training_videos": [],
+        "equipment_items": [],
+    }
+    try:
+        context["website_profile"] = GymProfile.get_solo()
+        context["gallery_photos"] = list(GymGalleryPhoto.objects.filter(is_active=True)[:12])
+        context["trainers"] = list(GymTrainer.objects.filter(is_active=True)[:12])
+        context["training_videos"] = list(GymTrainingVideo.objects.filter(is_active=True)[:8])
+        equipment = list(GymEquipment.objects.filter(is_active=True)[:80])
+    except (OperationalError, ProgrammingError):
+        equipment = []
+
+    seen_names = {item.name.strip().casefold() for item in equipment}
+    for name in DEFAULT_EQUIPMENT_SHOWCASE:
+        if len(equipment) >= 32:
+            break
+        if name.casefold() in seen_names:
+            continue
+        equipment.append(
+            SimpleNamespace(
+                name=name,
+                category="Training station",
+                description="",
+                display_image_url=static("images/media-placeholder.svg"),
+                is_sample=True,
+            )
+        )
+        seen_names.add(name.casefold())
+    context["equipment_items"] = equipment
+    return context
 
 
 class CustomLogoutView(auth_views.LogoutView):

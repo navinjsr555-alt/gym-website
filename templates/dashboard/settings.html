@@ -59,8 +59,8 @@
     <h3 class="mt-1 text-base font-extrabold text-slate-900">{{ cfg.gym_name }}</h3>
     {% if cfg.upi_qr_image or cfg.upi_id %}
       <img
-        src="{% static 'images/akash_fitness_qr.jpg' %}"
-        {% if cfg.upi_id %}onerror="this.onerror=null;this.src='{% url 'billing:upi_qr' %}?note={{ cfg.gym_name|urlencode }}';"{% endif %}
+        src="{{ cfg.safe_upi_qr_image_url }}"
+        onerror="this.onerror=null;{% if cfg.upi_id %}this.src='{% url 'billing:upi_qr' %}?note={{ cfg.gym_name|urlencode }}';{% else %}this.src='{% static 'images/akash_fitness_qr.jpg' %}';{% endif %}"
         alt="Payment QR"
         class="mx-auto my-4 max-h-64 rounded-xl border border-slate-200 bg-white p-2 object-contain"
       >

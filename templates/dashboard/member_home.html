@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load humanize %}
+{% load humanize static %}
 {% block title %}Member Portal{% endblock %}
 {% block page_title %}Welcome back, {{ user.first_name|default:user.username }}{% endblock %}
 
@@ -43,7 +43,7 @@
       </div>
     </div>
     <div class="shrink-0 text-center rounded-xl border border-slate-200 bg-slate-50 p-3">
-      <img src="{% url 'attendance:member_qr' member.member_id %}" alt="Check-in QR" class="mx-auto h-28 w-28 rounded-lg bg-white p-1">
+      <img src="{% url 'attendance:member_qr' member.member_id %}" alt="Check-in QR" class="mx-auto h-28 w-28 rounded-lg bg-white p-1" onerror="this.onerror=null;this.src='{% static 'images/media-placeholder.svg' %}';">
       <p class="mt-1.5 text-[11px] font-semibold text-slate-600">Scan at Reception</p>
     </div>
   </div>

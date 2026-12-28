@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load humanize %}
+{% load humanize static %}
 {% block title %}QR Approval Queue{% endblock %}
 {% block page_title %}QR Renewal Approval Queue{% endblock %}
 {% block content %}
@@ -11,9 +11,9 @@
   {% for p in pending_payments %}
   <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
     <div class="flex flex-col sm:flex-row sm:items-start gap-4">
-      {% if p.screenshot %}
-      <a href="{{ p.screenshot.url }}" target="_blank" class="shrink-0">
-        <img src="{{ p.screenshot.url }}" alt="Payment proof" class="h-24 w-24 rounded-xl border border-slate-200 object-cover hover:opacity-90">
+      {% if p.screenshot_url %}
+      <a href="{{ p.screenshot_url }}" target="_blank" rel="noopener noreferrer" class="shrink-0">
+        <img src="{{ p.screenshot_url }}" alt="Payment proof" class="h-24 w-24 rounded-xl border border-slate-200 object-cover hover:opacity-90" onerror="this.onerror=null;this.src='{% static 'images/payment-proof-placeholder.svg' %}';">
       </a>
       {% else %}
       <div class="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-[10px] font-semibold text-slate-400 text-center p-2">

@@ -33,7 +33,7 @@ class ProductForm(forms.ModelForm):
             "stock_quantity": forms.NumberInput(attrs={"class": INPUT_CLS, "min": "0"}),
             "low_stock_threshold": forms.NumberInput(attrs={"class": INPUT_CLS, "min": "0"}),
             "image": forms.ClearableFileInput(attrs={"class": FILE_CLS}),
-            "image_url": forms.URLInput(attrs={"class": INPUT_CLS, "placeholder": "https://... (optional)"}),
+            "image_url": forms.TextInput(attrs={"class": INPUT_CLS, "placeholder": "https://… or /static/… (optional)"}),
             "is_active": forms.CheckboxInput(attrs={"class": CHECK_CLS}),
         }
 

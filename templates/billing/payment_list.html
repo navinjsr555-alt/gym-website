@@ -129,12 +129,27 @@
 <script>
   const planPrices = { {% for plan in plans %}"{{ plan.pk }}": {{ plan.price|stringformat:"f" }},{% endfor %} };
   const defaultAdmFee = {{ default_admission_fee|stringformat:"f" }};
-  const currency = "{{ CURRENCY }}";
+  const currency = "{{ CURRENCY|escapejs }}";
   const typeSelect = document.getElementById('id_payment_type');
   const planSelect = document.getElementById('id_plan');
   const admInput = document.getElementById('id_admission_fee');
   const amountInput = document.getElementById('id_amount');
   const bdBox = document.getElementById('desk-breakdown');
+
+  function renderBreakdown(parts) {
+    if (!bdBox) return;
+    const fragment = document.createDocumentFragment();
+    for (const part of parts) {
+      if (typeof part === 'string') {
+        fragment.appendChild(document.createTextNode(part));
+      } else {
+        const strong = document.createElement('strong');
+        strong.textContent = part.strong;
+        fragment.appendChild(strong);
+      }
+    }
+    bdBox.replaceChildren(fragment);
+  }
 
   function recalcDeskTotal(forceDefaultAdm = false, syncAmount = true) {
     if (!planSelect || !amountInput || !typeSelect) return;
@@ -156,11 +171,28 @@
     if (bdBox) {
       bdBox.classList.remove('hidden');
       if (!isNaN(entered) && entered > 0 && Math.abs(entered - expected) > 0.009) {
-        bdBox.innerHTML = `Submitting custom/partial amount <strong>${currency}${entered.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> (Standard fee: ${currency}${expected.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`;
+        renderBreakdown([
+          'Submitting custom/partial amount ',
+          { strong: `${currency}${entered.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
+          ' (Standard fee: ',
+          { strong: `${currency}${expected.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
+          ')'
+        ]);
       } else {
-        bdBox.innerHTML = adm > 0
-          ? `Plan <strong>${currency}${planPrice.toLocaleString('en-IN')}</strong> + Admission Fee <strong>${currency}${adm.toLocaleString('en-IN')}</strong> = Total <strong>${currency}${expected.toLocaleString('en-IN')}</strong>`
-          : `Renewal Plan Fee only: <strong>${currency}${expected.toLocaleString('en-IN')}</strong> (Admission Fee: ${currency}0)`;
+        renderBreakdown(adm > 0
+          ? [
+              'Plan ',
+              { strong: `${currency}${planPrice.toLocaleString('en-IN')}` },
+              ' + Admission Fee ',
+              { strong: `${currency}${adm.toLocaleString('en-IN')}` },
+              ' = Total ',
+              { strong: `${currency}${expected.toLocaleString('en-IN')}` }
+            ]
+          : [
+              'Renewal Plan Fee only: ',
+              { strong: `${currency}${expected.toLocaleString('en-IN')}` },
+              ` (Admission Fee: ${currency}0)`
+            ]);
       }
     }
   }

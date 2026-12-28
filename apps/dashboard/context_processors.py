@@ -30,7 +30,7 @@ def gym_branding_and_badges(request):
         address = cfg.address
         upi_id = cfg.upi_id
         upi_name = cfg.upi_name
-        upi_qr_url = cfg.upi_qr_image.url if cfg.upi_qr_image else ""
+        upi_qr_url = cfg.safe_upi_qr_image_url
         admission_fee = cfg.admission_fee
     except (OperationalError, ProgrammingError):
         pass

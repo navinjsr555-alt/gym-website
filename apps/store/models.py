@@ -7,6 +7,8 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from apps.members.models import Member
+from apps.dashboard.media_urls import image_url_with_fallback
+from apps.dashboard.validators import validate_safe_media_url
 
 
 def generate_order_number() -> str:
@@ -47,7 +49,12 @@ class Product(models.Model):
 
     # Images are stored via file storage path/URL, never as database blobs
     image = models.ImageField(upload_to="products/%Y/%m/", blank=True, null=True)
-    image_url = models.URLField(max_length=500, blank=True, help_text="Optional external image URL")
+    image_url = models.CharField(
+        max_length=500,
+        blank=True,
+        validators=[validate_safe_media_url],
+        help_text="Optional HTTPS image URL or path under /static/.",
+    )
 
     is_active = models.BooleanField(default=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -65,9 +72,7 @@ class Product(models.Model):
 
     @property
     def display_image_url(self) -> str:
-        if self.image:
-            return self.image.url
-        return self.image_url or ""
+        return image_url_with_fallback(self.image, self.image_url)
 
     @property
     def has_variants(self) -> bool:

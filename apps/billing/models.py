@@ -5,6 +5,7 @@ from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.dashboard.media_urls import stored_file_url
 from apps.members.models import Member, MembershipPlan
 
 
@@ -83,6 +84,10 @@ class Payment(models.Model):
     notes = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    @property
+    def screenshot_url(self) -> str:
+        return stored_file_url(self.screenshot)
 
     class Meta:
         ordering = ["-paid_at", "-created_at"]

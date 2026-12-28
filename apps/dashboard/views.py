@@ -1,13 +1,17 @@
 import csv
+import hmac
+import logging
 from datetime import timedelta
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import F, Sum
+from django.db import transaction
 from django.http import HttpResponse, JsonResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from apps.accounts.permissions import admin_required
 from apps.attendance.models import Attendance
@@ -15,8 +19,52 @@ from apps.billing.models import Payment
 from apps.members.models import Member
 from apps.store.models import Order, Product, ProductVariant
 
-from .forms import GymSettingsForm
-from .models import GymSettings
+from .forms import (
+    GymEquipmentForm,
+    GymGalleryPhotoForm,
+    GymProfileForm,
+    GymSettingsForm,
+    GymTrainerForm,
+    GymTrainingVideoForm,
+)
+from .models import GymEquipment, GymGalleryPhoto, GymProfile, GymSettings, GymTrainer, GymTrainingVideo
+
+WEBSITE_CONTENT_TYPES = {
+    "gallery": (GymGalleryPhoto, GymGalleryPhotoForm),
+    "equipment": (GymEquipment, GymEquipmentForm),
+    "trainer": (GymTrainer, GymTrainerForm),
+    "video": (GymTrainingVideo, GymTrainingVideoForm),
+}
+logger = logging.getLogger(__name__)
+
+
+def _uploaded_files(instance):
+    files = []
+    for field in instance._meta.get_fields():
+        if getattr(field, "upload_to", None) is None:
+            continue
+        file_field = getattr(instance, field.name, None)
+        if file_field and getattr(file_field, "name", ""):
+            files.append((field.name, file_field.storage, file_field.name))
+    return files
+
+
+def _cleanup_replaced_files(old_files, instance):
+    new_names = {
+        field.name: getattr(instance, field.name).name
+        for field in instance._meta.get_fields()
+        if getattr(field, "upload_to", None) is not None
+    }
+    for field_name, storage, old_name in old_files:
+        if old_name and new_names.get(field_name) != old_name:
+            transaction.on_commit(lambda storage=storage, old_name=old_name: _delete_uploaded_file(storage, old_name))
+
+
+def _delete_uploaded_file(storage, name):
+    try:
+        storage.delete(name)
+    except OSError:
+        logger.warning("Could not delete replaced website media object from storage.")
 
 
 def _automation_authorized(request) -> bool:
@@ -25,8 +73,8 @@ def _automation_authorized(request) -> bool:
     expected = getattr(settings, "AUTOMATION_API_KEY", "")
     if not expected:
         return False
-    provided = request.headers.get("X-API-Key") or request.GET.get("api_key", "")
-    return provided == expected
+    provided = request.headers.get("X-API-Key", "")
+    return bool(provided) and hmac.compare_digest(provided.encode("utf-8"), expected.encode("utf-8"))
 
 
 def _compute_kpis():
@@ -215,3 +263,109 @@ def gym_settings_view(request):
     else:
         form = GymSettingsForm(instance=cfg)
     return render(request, "dashboard/settings.html", {"form": form, "cfg": cfg})
+
+
+@admin_required
+def website_content_view(request):
+    profile = GymProfile.get_solo()
+    profile_form = GymProfileForm(instance=profile)
+    collection_forms = {
+        "gallery": GymGalleryPhotoForm(),
+        "equipment": GymEquipmentForm(),
+        "trainer": GymTrainerForm(),
+        "video": GymTrainingVideoForm(),
+    }
+
+    if request.method == "POST":
+        content_type = request.POST.get("content_type", "")
+        if content_type == "profile":
+            form = GymProfileForm(request.POST, request.FILES, instance=profile)
+            if form.is_valid():
+                old_files = _uploaded_files(profile)
+                profile = form.save()
+                _cleanup_replaced_files(old_files, profile)
+                messages.success(request, "Website profile saved.")
+                return redirect("dashboard:website_content")
+            profile_form = form
+        elif content_type in WEBSITE_CONTENT_TYPES:
+            model, form_class = WEBSITE_CONTENT_TYPES[content_type]
+            form = form_class(request.POST, request.FILES)
+            if form.is_valid():
+                form.save()
+                messages.success(request, f"{model._meta.verbose_name.title()} added.")
+                return redirect("dashboard:website_content")
+            collection_forms[content_type] = form
+
+    return render(
+        request,
+        "dashboard/website_content.html",
+        {
+            "profile": profile,
+            "profile_form": profile_form,
+            "gallery_form": collection_forms["gallery"],
+            "equipment_form": collection_forms["equipment"],
+            "trainer_form": collection_forms["trainer"],
+            "video_form": collection_forms["video"],
+            "gallery_photos": GymGalleryPhoto.objects.all(),
+            "equipment_items": GymEquipment.objects.all(),
+            "trainers": GymTrainer.objects.all(),
+            "training_videos": GymTrainingVideo.objects.all(),
+        },
+    )
+
+
+@admin_required
+def website_content_edit_view(request, content_type, pk):
+    if content_type not in WEBSITE_CONTENT_TYPES:
+        return redirect("dashboard:website_content")
+    model, form_class = WEBSITE_CONTENT_TYPES[content_type]
+    item = get_object_or_404(model, pk=pk)
+    form = form_class(request.POST or None, request.FILES or None, instance=item)
+    if request.method == "POST" and form.is_valid():
+        old_files = _uploaded_files(item)
+        item = form.save()
+        _cleanup_replaced_files(old_files, item)
+        messages.success(request, f"{model._meta.verbose_name.title()} updated.")
+        return redirect("dashboard:website_content")
+    return render(
+        request,
+        "dashboard/website_content_edit.html",
+        {"content_type": content_type, "item": item, "form": form},
+    )
+
+
+@admin_required
+@require_POST
+def website_content_delete_view(request, content_type, pk):
+    if content_type not in WEBSITE_CONTENT_TYPES:
+        return redirect("dashboard:website_content")
+    model, _ = WEBSITE_CONTENT_TYPES[content_type]
+    item = get_object_or_404(model, pk=pk)
+    old_files = _uploaded_files(item)
+    item.delete()
+    for _, storage, old_name in old_files:
+        transaction.on_commit(lambda storage=storage, old_name=old_name: _delete_uploaded_file(storage, old_name))
+    messages.success(request, f"{model._meta.verbose_name.title()} deleted.")
+    return redirect("dashboard:website_content")
+
+
+@admin_required
+@require_POST
+def website_content_reorder_view(request, content_type, pk):
+    if content_type not in WEBSITE_CONTENT_TYPES:
+        return redirect("dashboard:website_content")
+    model, _ = WEBSITE_CONTENT_TYPES[content_type]
+    items = list(model.objects.order_by("sort_order", "pk"))
+    current_index = next((index for index, item in enumerate(items) if item.pk == pk), None)
+    direction = request.POST.get("direction")
+    if current_index is None or direction not in {"up", "down"}:
+        return redirect("dashboard:website_content")
+    target_index = current_index - 1 if direction == "up" else current_index + 1
+    if not 0 <= target_index < len(items):
+        return redirect("dashboard:website_content")
+
+    items[current_index], items[target_index] = items[target_index], items[current_index]
+    with transaction.atomic():
+        for order, item in enumerate(items, start=1):
+            model.objects.filter(pk=item.pk).update(sort_order=order * 10)
+    return redirect("dashboard:website_content")

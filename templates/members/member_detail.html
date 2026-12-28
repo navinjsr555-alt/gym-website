@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load humanize %}
+{% load humanize static %}
 {% block title %}{{ member.member_id }}{% endblock %}
 {% block page_title %}{{ member.full_name }} · {{ member.member_id }}{% endblock %}
 {% block header_actions %}
@@ -55,7 +55,7 @@
           <h2 class="mt-1 text-xl font-extrabold text-slate-900">{{ member.full_name }}</h2>
           <div class="mt-2">{% include "includes/status_badge.html" with status=member.status %}</div>
         </div>
-        <img src="{% url 'attendance:member_qr' member.member_id %}" alt="QR" class="h-20 w-20 rounded-lg border border-slate-200 p-1">
+        <img src="{% url 'attendance:member_qr' member.member_id %}" alt="QR" class="h-20 w-20 rounded-lg border border-slate-200 p-1" onerror="this.onerror=null;this.src='{% static 'images/media-placeholder.svg' %}';">
       </div>
 
       <dl class="mt-6 space-y-2.5 text-sm border-t border-slate-100 pt-4">

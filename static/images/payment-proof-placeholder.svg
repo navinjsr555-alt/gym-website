@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" role="img" aria-labelledby="title desc">
+  <title id="title">Payment proof unavailable</title>
+  <desc id="desc">A simple receipt icon</desc>
+  <rect width="480" height="480" rx="36" fill="#f1f5f9"/>
+  <rect x="125" y="70" width="230" height="340" rx="18" fill="#fff" stroke="#cbd5e1" stroke-width="8"/>
+  <path d="M170 145h140M170 195h140M170 245h84" fill="none" stroke="#94a3b8" stroke-linecap="round" stroke-width="14"/>
+  <circle cx="265" cy="320" r="42" fill="#e0e7ff"/>
+  <path d="M246 320l13 13 27-29" fill="none" stroke="#4f46e5" stroke-linecap="round" stroke-linejoin="round" stroke-width="12"/>
+</svg>

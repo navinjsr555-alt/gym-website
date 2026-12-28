@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load humanize %}
+{% load humanize static %}
 {% block title %}{{ product.name }}{% endblock %}
 {% block page_title %}{{ product.name }}{% endblock %}
 {% block content %}
@@ -8,7 +8,7 @@
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm">
   <div class="aspect-square rounded-xl bg-slate-100 overflow-hidden flex items-center justify-center">
     {% if product.display_image_url %}
-    <img src="{{ product.display_image_url }}" alt="{{ product.name }}" class="h-full w-full object-cover">
+    <img src="{{ product.display_image_url }}" alt="{{ product.name }}" class="h-full w-full object-cover" onerror="this.onerror=null;this.src='{% static 'images/media-placeholder.svg' %}';">
     {% else %}
     <div class="text-center text-slate-400">
       <svg class="mx-auto h-16 w-16 opacity-50" fill="none" stroke="currentColor" stroke-width="1.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>

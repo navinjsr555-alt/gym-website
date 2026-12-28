@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 540" role="img" aria-labelledby="title desc">
+  <title id="title">Trainer portrait placeholder</title>
+  <desc id="desc">Abstract portrait silhouette on a dark indigo background</desc>
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0f172a"/><stop offset="1" stop-color="#312e81"/></linearGradient></defs>
+  <rect width="720" height="540" rx="30" fill="url(#bg)"/>
+  <circle cx="360" cy="190" r="78" fill="#a5b4fc" opacity=".75"/>
+  <path d="M190 500c14-112 79-171 170-171s156 59 170 171" fill="#818cf8" opacity=".65"/>
+  <circle cx="565" cy="100" r="98" fill="#38bdf8" opacity=".08"/>
+</svg>

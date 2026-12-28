@@ -1,0 +1,15 @@
+{% if form.non_field_errors %}<div class="rounded-lg bg-rose-50 p-3 text-xs text-rose-700">{{ form.non_field_errors }}</div>{% endif %}
+<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+  {% for field in form %}
+  <div class="{% if field.name == 'intro_text' or field.name == 'owner_bio' or field.name == 'contact_address' or field.name == 'description' %}sm:col-span-2{% endif %}">
+    {% if field.field.widget.input_type == "checkbox" %}
+    <label class="flex items-center gap-2 text-xs font-semibold text-slate-700">{{ field }} {{ field.label }}</label>
+    {% else %}
+    <label for="{{ field.id_for_label }}" class="mb-1 block text-xs font-semibold text-slate-700">{{ field.label }}</label>
+    {{ field }}
+    {% endif %}
+    {% if field.help_text %}<p class="mt-1 text-[11px] text-slate-400">{{ field.help_text }}</p>{% endif %}
+    {% for error in field.errors %}<p class="mt-1 text-xs text-rose-600">{{ error }}</p>{% endfor %}
+  </div>
+  {% endfor %}
+</div>

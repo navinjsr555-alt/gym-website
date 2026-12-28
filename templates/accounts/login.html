@@ -1,34 +1,397 @@
 {% extends "base_auth.html" %}
-{% block title %}Sign In{% endblock %}
-{% block content %}
-<h2 class="text-lg font-bold text-slate-900">Sign in to {{ GYM_NAME }}</h2>
-<p class="mt-1 text-xs text-slate-500">Use your authorized account credentials to access your dashboard.</p>
+{% load static %}
+{% block title %}Welcome{% endblock %}
 
-{% if form.errors %}
-<div class="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700">
-  Invalid username or password. Please try again.
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11.1.15/swiper-bundle.min.css">
+<style>
+  .showcase-swiper { overflow: visible; }
+  .showcase-swiper .swiper-slide { height: auto; transition: transform 420ms ease, opacity 420ms ease; }
+  .showcase-swiper .swiper-slide:not(.swiper-slide-active) { opacity: .72; }
+  .showcase-card { transform-style: preserve-3d; }
+  .hero-grid { background-image: linear-gradient(rgba(148,163,184,.055) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,.055) 1px, transparent 1px); background-size: 48px 48px; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto !important; }
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+  }
+</style>
+{% endblock %}
+
+{% block auth_layout %}
+{% with profile=website_profile %}
+<div class="min-h-screen overflow-hidden bg-slate-950">
+  <header class="relative z-20 mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-5 sm:px-7 lg:px-10">
+    <a href="#top" class="flex min-w-0 items-center gap-3" aria-label="{{ profile.gym_name|default:GYM_NAME }} home">
+      <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500 text-sm font-black text-white shadow-lg shadow-indigo-950/50">AF</span>
+      <span class="min-w-0">
+        <span class="block truncate text-sm font-extrabold tracking-wide text-white">{{ profile.gym_name|default:GYM_NAME }}</span>
+        <span class="block truncate text-[10px] uppercase tracking-[.2em] text-slate-400">{{ profile.tagline|default:GYM_TAGLINE }}</span>
+      </span>
+    </a>
+    <nav class="hidden items-center gap-6 text-xs font-semibold text-slate-300 md:flex" aria-label="Main navigation">
+      <a href="#equipment" class="hover:text-white">Equipment</a>
+      <a href="#team" class="hover:text-white">Our Team</a>
+      <a href="#inside" class="hover:text-white">Inside the Gym</a>
+      <a href="#contact" class="hover:text-white">Contact</a>
+    </nav>
+    <a href="#member-login" class="shrink-0 rounded-lg border border-indigo-300/40 bg-indigo-400/10 px-3.5 py-2 text-xs font-bold text-indigo-100 hover:bg-indigo-400/20">Member sign in</a>
+  </header>
+
+  <main id="top">
+    <section class="hero-grid relative isolate min-h-[560px] overflow-hidden border-y border-white/5 sm:min-h-[620px]">
+      <div class="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_74%_38%,rgba(79,70,229,.34),transparent_48%),linear-gradient(120deg,#020617,#0f172a_62%,#111827)]"></div>
+      <canvas id="gym-three-scene" class="pointer-events-none absolute inset-0 h-full w-full opacity-80" aria-hidden="true"></canvas>
+      <div class="relative mx-auto grid min-h-[560px] max-w-7xl items-center gap-10 px-4 py-16 sm:min-h-[620px] sm:px-7 lg:grid-cols-[1.1fr_.9fr] lg:px-10">
+        <div class="reveal max-w-2xl">
+          <p class="mb-5 inline-flex items-center gap-2 rounded-full border border-indigo-300/20 bg-indigo-300/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.2em] text-indigo-200">
+            <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span> Your training starts here
+          </p>
+          <h1 class="text-4xl font-black leading-[1.04] tracking-tight text-white sm:text-6xl lg:text-7xl">{{ profile.headline|default:"Move stronger. Live better." }}</h1>
+          <p class="mt-5 max-w-xl text-sm leading-7 text-slate-300 sm:text-base">{{ profile.intro_text|default:"A focused place to build strength, improve fitness, and make training part of your life." }}</p>
+          <div class="mt-8 flex flex-wrap items-center gap-3">
+            <a href="#member-login" class="rounded-xl bg-indigo-500 px-5 py-3 text-sm font-extrabold text-white shadow-lg shadow-indigo-950/40 hover:bg-indigo-400">Member sign in <span aria-hidden="true">→</span></a>
+            <a href="#equipment" class="rounded-xl border border-white/15 bg-white/5 px-5 py-3 text-sm font-bold text-slate-100 hover:bg-white/10">Explore the gym</a>
+            <a href="#contact" class="rounded-xl border border-white/15 bg-white/5 px-5 py-3 text-sm font-bold text-slate-100 hover:bg-white/10">Contact Us</a>
+          </div>
+          {% if profile.contact_address %}<p class="mt-8 text-xs text-slate-400">{{ profile.contact_address }}</p>{% endif %}
+        </div>
+        <div class="reveal relative mx-auto w-full max-w-xl lg:justify-self-end">
+          <div class="absolute -inset-5 rounded-[2rem] bg-indigo-500/10 blur-3xl"></div>
+          <div class="showcase-card relative overflow-hidden rounded-[1.7rem] border border-white/10 bg-slate-900/70 p-2 shadow-2xl shadow-black/50">
+            <div class="relative aspect-[4/3] overflow-hidden rounded-[1.25rem] bg-gradient-to-br from-slate-800 via-indigo-950 to-slate-950">
+              <img src="{{ profile.hero_image_url|default:'/static/images/media-placeholder.svg' }}" alt="{{ profile.gym_name|default:GYM_NAME }} training floor" class="h-full w-full object-cover opacity-75" onerror="this.onerror=null;this.src='{% static 'images/media-placeholder.svg' %}';">
+              <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/5 to-transparent"></div>
+              <div class="absolute bottom-0 left-0 right-0 p-5 sm:p-7">
+                <p class="text-[10px] font-bold uppercase tracking-[.22em] text-indigo-200">Built around your goals</p>
+                <p class="mt-2 text-xl font-extrabold text-white sm:text-2xl">Strength. Energy. Progress.</p>
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-3 px-3 py-3 text-[10px] font-semibold uppercase tracking-widest text-slate-400 sm:px-5">
+              <span>{{ profile.gym_name|default:GYM_NAME }}</span><span>Train at your pace</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="pointer-events-none absolute bottom-5 left-1/2 hidden -translate-x-1/2 text-[9px] font-bold uppercase tracking-[.25em] text-slate-500 lg:block">Scroll to explore</div>
+    </section>
+
+    <section id="equipment" class="reveal mx-auto max-w-7xl px-4 py-16 sm:px-7 lg:px-10 lg:py-20">
+      <div class="mb-7 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-[.22em] text-indigo-300">Explore the floor</p>
+          <h2 class="mt-2 text-2xl font-black tracking-tight text-white sm:text-3xl">Equipment for every kind of work</h2>
+          <p class="mt-2 max-w-2xl text-xs leading-6 text-slate-400">From steady cardio to focused strength sessions, find the station that fits your next set.</p>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" class="equipment-prev grid h-10 w-10 place-items-center rounded-full border border-white/10 text-white hover:bg-white/10" aria-label="Previous equipment">←</button>
+          <button type="button" class="equipment-next grid h-10 w-10 place-items-center rounded-full border border-white/10 text-white hover:bg-white/10" aria-label="Next equipment">→</button>
+        </div>
+      </div>
+      <div class="swiper showcase-swiper equipment-swiper">
+        <div class="swiper-wrapper">
+          {% for equipment in equipment_items %}
+          <article class="swiper-slide !w-[220px] sm:!w-[260px]">
+            <div class="showcase-card h-full overflow-hidden rounded-2xl border border-white/10 bg-slate-900 shadow-xl shadow-black/20">
+              <div class="relative aspect-[4/3] overflow-hidden bg-gradient-to-br from-slate-800 to-indigo-950">
+                <img src="{{ equipment.display_image_url }}" alt="{{ equipment.name }}" loading="lazy" class="h-full w-full object-cover opacity-85 transition duration-500 hover:scale-105" onerror="this.onerror=null;this.src='{% static 'images/media-placeholder.svg' %}';">
+                <span class="absolute left-3 top-3 rounded-full border border-white/10 bg-slate-950/75 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider text-indigo-100">{% if equipment.is_sample %}Example setup{% else %}{{ equipment.category|default:"Training station" }}{% endif %}</span>
+              </div>
+              <div class="p-4">
+                <h3 class="text-sm font-extrabold text-white">{{ equipment.name }}</h3>
+                {% if equipment.description %}<p class="mt-1 line-clamp-2 text-[11px] leading-5 text-slate-400">{{ equipment.description }}</p>{% elif equipment.is_sample %}<p class="mt-1 text-[11px] leading-5 text-slate-500">Replace this example in Website Content.</p>{% else %}<p class="mt-1 text-[11px] leading-5 text-slate-500">Ready for your next session.</p>{% endif %}
+              </div>
+            </div>
+          </article>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="equipment-pagination mt-6 flex justify-center"></div>
+    </section>
+
+    <section id="team" class="border-y border-white/5 bg-slate-900/60 py-16 sm:py-20">
+      <div class="mx-auto max-w-7xl px-4 sm:px-7 lg:px-10">
+        <div class="mb-7 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p class="text-[10px] font-bold uppercase tracking-[.22em] text-indigo-300">People behind your progress</p>
+            <h2 class="mt-2 text-2xl font-black tracking-tight text-white sm:text-3xl">A team in your corner</h2>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" class="team-prev grid h-10 w-10 place-items-center rounded-full border border-white/10 text-white hover:bg-white/10" aria-label="Previous team member">←</button>
+            <button type="button" class="team-next grid h-10 w-10 place-items-center rounded-full border border-white/10 text-white hover:bg-white/10" aria-label="Next team member">→</button>
+          </div>
+        </div>
+        <div class="swiper showcase-swiper team-swiper">
+          <div class="swiper-wrapper">
+            <article class="swiper-slide !w-[260px] sm:!w-[310px]">
+              <div class="showcase-card h-full rounded-2xl border border-indigo-300/20 bg-gradient-to-br from-indigo-950 to-slate-900 p-5">
+                <div class="mb-5 aspect-[4/3] overflow-hidden rounded-xl bg-slate-800">
+                  <img src="{{ profile.owner_photo_url|default:'/static/images/trainer-placeholder.svg' }}" alt="{{ profile.owner_name|default:'Gym Owner' }}" loading="lazy" class="h-full w-full object-cover" onerror="this.onerror=null;this.src='{% static 'images/trainer-placeholder.svg' %}';">
+                </div>
+                <p class="text-[9px] font-bold uppercase tracking-[.2em] text-indigo-300">Gym Owner</p>
+                <h3 class="mt-1 text-lg font-extrabold text-white">{{ profile.owner_name|default:"Gym Owner" }}</h3>
+                <p class="mt-2 text-xs font-semibold text-slate-300">{{ profile.owner_title|default:"Gym Owner" }}</p>
+                {% if profile.owner_bio %}<p class="mt-3 text-xs leading-6 text-slate-400">{{ profile.owner_bio }}</p>{% endif %}
+              </div>
+            </article>
+            {% for trainer in trainers %}
+            <article class="swiper-slide !w-[260px] sm:!w-[310px]">
+              <div class="showcase-card h-full rounded-2xl border border-white/10 bg-slate-950 p-5">
+                <div class="mb-5 aspect-[4/3] overflow-hidden rounded-xl bg-slate-800">
+                  <img src="{{ trainer.display_photo_url }}" alt="{{ trainer.name }}" loading="lazy" class="h-full w-full object-cover" onerror="this.onerror=null;this.src='{% static 'images/trainer-placeholder.svg' %}';">
+                </div>
+                <p class="text-[9px] font-bold uppercase tracking-[.2em] text-emerald-300">Personal Trainer</p>
+                <h3 class="mt-1 text-lg font-extrabold text-white">{{ trainer.name }}</h3>
+                <p class="mt-2 text-xs font-semibold text-slate-300">{{ trainer.title }}</p>
+                {% if trainer.bio %}<p class="mt-3 text-xs leading-6 text-slate-400">{{ trainer.bio }}</p>{% endif %}
+              </div>
+            </article>
+            {% empty %}
+            <article class="swiper-slide !w-[260px] sm:!w-[310px]">
+              <div class="flex h-full min-h-80 flex-col justify-end rounded-2xl border border-dashed border-white/15 bg-slate-950 p-5">
+                <p class="text-[9px] font-bold uppercase tracking-[.2em] text-emerald-300">Personal Trainers</p>
+                <h3 class="mt-2 text-lg font-extrabold text-white">Support for your next goal</h3>
+                <p class="mt-2 text-xs leading-6 text-slate-400">Trainer profiles can be added from Website Content in the staff dashboard.</p>
+              </div>
+            </article>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="team-pagination mt-6 flex justify-center"></div>
+      </div>
+    </section>
+
+    {% if gallery_photos %}
+    <section id="gallery" class="reveal mx-auto max-w-7xl px-4 py-16 sm:px-7 lg:px-10 lg:py-20">
+      <div class="mb-7 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-[.22em] text-indigo-300">A look around</p>
+          <h2 class="mt-2 text-2xl font-black tracking-tight text-white sm:text-3xl">Inside {{ profile.gym_name|default:GYM_NAME }}</h2>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" class="gallery-prev grid h-10 w-10 place-items-center rounded-full border border-white/10 text-white hover:bg-white/10" aria-label="Previous gym photo">←</button>
+          <button type="button" class="gallery-next grid h-10 w-10 place-items-center rounded-full border border-white/10 text-white hover:bg-white/10" aria-label="Next gym photo">→</button>
+        </div>
+      </div>
+      <div class="swiper showcase-swiper gallery-swiper">
+        <div class="swiper-wrapper">
+          {% for photo in gallery_photos %}
+          <article class="swiper-slide !w-[260px] sm:!w-[360px]">
+            <figure class="overflow-hidden rounded-2xl border border-white/10 bg-slate-900">
+              <img src="{{ photo.display_image_url }}" alt="{{ photo.alt_text|default:photo.caption|default:'Gym floor and training area' }}" loading="lazy" class="aspect-[4/3] w-full object-cover" onerror="this.onerror=null;this.src='{% static 'images/media-placeholder.svg' %}';">
+              {% if photo.caption %}<figcaption class="px-4 py-3 text-xs font-semibold text-slate-300">{{ photo.caption }}</figcaption>{% endif %}
+            </figure>
+          </article>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="gallery-pagination mt-6 flex justify-center"></div>
+    </section>
+    {% endif %}
+
+    <section id="inside" class="border-y border-white/5 bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/50 py-16 sm:py-20">
+      <div class="mx-auto max-w-7xl px-4 sm:px-7 lg:px-10">
+        <div class="mb-7">
+          <p class="text-[10px] font-bold uppercase tracking-[.22em] text-indigo-300">Training in motion</p>
+          <h2 class="mt-2 text-2xl font-black tracking-tight text-white sm:text-3xl">Inside the gym</h2>
+          <p class="mt-2 text-xs text-slate-400">Training clips and environment videos from the team.</p>
+        </div>
+        {% if training_videos %}
+        <div class="grid gap-5 md:grid-cols-2">
+          {% for video in training_videos %}
+          <article class="overflow-hidden rounded-2xl border border-white/10 bg-slate-950">
+            <div class="aspect-video bg-black">
+              {% if video.embed_url %}
+              <iframe class="h-full w-full" src="{{ video.embed_url }}" title="{{ video.title }}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+              {% else %}
+              <div class="grid h-full place-items-center p-6 text-center text-xs text-slate-400">This video URL is unavailable. <a class="ml-1 text-indigo-300 underline" href="{{ video.youtube_url }}" target="_blank" rel="noopener noreferrer">Open on YouTube</a></div>
+              {% endif %}
+            </div>
+            <div class="p-4"><h3 class="text-sm font-bold text-white">{{ video.title }}</h3>{% if video.description %}<p class="mt-1 text-xs leading-5 text-slate-400">{{ video.description }}</p>{% endif %}<a href="{{ video.youtube_url }}" target="_blank" rel="noopener noreferrer" class="mt-3 inline-block text-[11px] font-semibold text-indigo-300 hover:text-white">Watch on YouTube ↗</a></div>
+          </article>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="rounded-2xl border border-dashed border-white/15 bg-slate-950/50 p-8 text-center">
+          <p class="text-sm font-semibold text-slate-200">Training videos will appear here</p>
+          <p class="mt-2 text-xs text-slate-500">Add HTTPS YouTube links from Website Content in the staff dashboard.</p>
+        </div>
+        {% endif %}
+      </div>
+    </section>
+
+    <section id="contact" class="reveal mx-auto grid max-w-7xl gap-6 px-4 py-16 sm:px-7 lg:grid-cols-[1fr_auto] lg:items-center lg:px-10 lg:py-20">
+      <div>
+        <p class="text-[10px] font-bold uppercase tracking-[.22em] text-indigo-300">Start your next chapter</p>
+        <h2 class="mt-2 text-2xl font-black tracking-tight text-white sm:text-3xl">Come train with us.</h2>
+        <p class="mt-2 max-w-2xl text-xs leading-6 text-slate-400">Questions about membership or training? Reach the team and find a time to visit.</p>
+        <div class="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-300">
+          {% if profile.contact_phone %}<a href="tel:{{ profile.contact_phone }}" class="hover:text-white">{{ profile.contact_phone }}</a>{% endif %}
+          {% if profile.contact_email %}<a href="mailto:{{ profile.contact_email }}" class="hover:text-white">{{ profile.contact_email }}</a>{% endif %}
+          {% if profile.contact_address %}<span>{{ profile.contact_address }}</span>{% endif %}
+          {% if not profile.contact_phone and not profile.contact_email and not profile.contact_address %}<span>Ask reception for gym contact details.</span>{% endif %}
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-3">
+        {% if profile.contact_phone %}<a href="tel:{{ profile.contact_phone }}" class="rounded-xl bg-indigo-500 px-5 py-3 text-sm font-extrabold text-white hover:bg-indigo-400">Call the gym</a>{% elif profile.contact_email %}<a href="mailto:{{ profile.contact_email }}" class="rounded-xl bg-indigo-500 px-5 py-3 text-sm font-extrabold text-white hover:bg-indigo-400">Email the gym</a>{% endif %}
+      </div>
+    </section>
+
+    <section id="member-login" class="border-t border-white/10 bg-slate-900 px-4 py-16 sm:px-7 lg:py-20">
+      <div class="mx-auto grid max-w-5xl gap-8 lg:grid-cols-[1fr_.8fr] lg:items-center">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-[.22em] text-indigo-300">Member portal</p>
+          <h2 class="mt-2 text-3xl font-black tracking-tight text-white">Welcome back.</h2>
+          <p class="mt-3 max-w-lg text-sm leading-7 text-slate-400">Sign in to view your membership, attendance, payments, and orders.</p>
+          {% if GYM_ADDRESS %}<p class="mt-6 text-xs text-slate-500">{{ GYM_ADDRESS }}</p>{% endif %}
+        </div>
+        <div class="rounded-2xl border border-slate-200/10 bg-white p-6 text-slate-900 shadow-2xl sm:p-8">
+          <h3 class="text-lg font-bold text-slate-900">Sign in to {{ profile.gym_name|default:GYM_NAME }}</h3>
+          <p class="mt-1 text-xs text-slate-500">Use your authorized account credentials to access your dashboard.</p>
+
+          {% if form.errors %}
+          <div class="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700">Invalid username or password. Please try again.</div>
+          {% endif %}
+
+          <form method="post" class="mt-5 space-y-4">
+            {% csrf_token %}
+            <div>
+              <label for="{{ form.username.id_for_label }}" class="mb-1.5 block text-xs font-semibold text-slate-700">{{ form.username.label }}</label>
+              {{ form.username }}
+            </div>
+            <div>
+              <div class="mb-1.5 flex items-center justify-between">
+                <label for="{{ form.password.id_for_label }}" class="text-xs font-semibold text-slate-700">Password</label>
+                <a href="{% url 'accounts:password_reset' %}" class="text-xs font-medium text-indigo-600 hover:text-indigo-700">Forgot password?</a>
+              </div>
+              {{ form.password }}
+            </div>
+            <button type="submit" class="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-200 transition">Sign In</button>
+          </form>
+          <p class="mt-5 text-center text-[11px] text-slate-400">Need an account? Please contact {{ profile.gym_name|default:GYM_NAME }} reception.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-white/5 bg-slate-950 px-4 py-5 text-center text-[10px] text-slate-500 sm:px-7">
+    &copy; {% now "Y" %} {{ profile.gym_name|default:GYM_NAME }}{% if profile.contact_address %} · {{ profile.contact_address }}{% endif %}
+  </footer>
 </div>
-{% endif %}
+{% endwith %}
+{% endblock %}
 
-<form method="post" class="mt-5 space-y-4">
-  {% csrf_token %}
-  <div>
-    <label for="{{ form.username.id_for_label }}" class="mb-1.5 block text-xs font-semibold text-slate-700">{{ form.username.label }}</label>
-    {{ form.username }}
-  </div>
-  <div>
-    <div class="mb-1.5 flex items-center justify-between">
-      <label for="{{ form.password.id_for_label }}" class="text-xs font-semibold text-slate-700">Password</label>
-      <a href="{% url 'accounts:password_reset' %}" class="text-xs font-medium text-indigo-600 hover:text-indigo-700">Forgot password?</a>
-    </div>
-    {{ form.password }}
-  </div>
-  <button type="submit" class="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-200 transition">
-    Sign In
-  </button>
-</form>
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/swiper@11.1.15/swiper-bundle.min.js"></script>
+<script>
+  (() => {
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const lowEndDevice = (navigator.deviceMemory && navigator.deviceMemory <= 4)
+      || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)
+      || window.innerWidth < 680;
 
-<p class="mt-5 text-center text-[11px] text-slate-400">
-  Need an account? Please contact {{ GYM_NAME }} reception.
-</p>
+    if (window.Swiper) {
+      const common = {
+        effect: 'coverflow',
+        grabCursor: true,
+        centeredSlides: true,
+        slidesPerView: 'auto',
+        spaceBetween: 18,
+        speed: reducedMotion ? 0 : 550,
+        coverflowEffect: { rotate: 0, stretch: 0, depth: 115, modifier: 1, slideShadows: false },
+        keyboard: { enabled: true },
+        watchSlidesProgress: true
+      };
+      new Swiper('.equipment-swiper', {
+        ...common,
+        navigation: { nextEl: '.equipment-next', prevEl: '.equipment-prev' },
+        pagination: { el: '.equipment-pagination', clickable: true }
+      });
+      new Swiper('.team-swiper', {
+        ...common,
+        navigation: { nextEl: '.team-next', prevEl: '.team-prev' },
+        pagination: { el: '.team-pagination', clickable: true }
+      });
+      if (document.querySelector('.gallery-swiper')) {
+        new Swiper('.gallery-swiper', {
+          ...common,
+          navigation: { nextEl: '.gallery-next', prevEl: '.gallery-prev' },
+          pagination: { el: '.gallery-pagination', clickable: true }
+        });
+      }
+    }
+
+    if (reducedMotion) return;
+    if (window.gsap && window.ScrollTrigger) {
+      gsap.registerPlugin(ScrollTrigger);
+      gsap.utils.toArray('.reveal').forEach((element) => {
+        gsap.fromTo(element, { autoAlpha: 0, y: 18 }, {
+          autoAlpha: 1,
+          y: 0,
+          duration: 0.65,
+          ease: 'power2.out',
+          scrollTrigger: { trigger: element, start: 'top 88%', once: true }
+        });
+      });
+    }
+
+    const canvas = document.getElementById('gym-three-scene');
+    if (!canvas || !window.THREE || lowEndDevice) return;
+
+    try {
+      const THREE = window.THREE;
+      const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.4));
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 60);
+      camera.position.z = 8;
+      const group = new THREE.Group();
+      scene.add(group);
+      const material = new THREE.MeshBasicMaterial({ color: 0x818cf8, wireframe: true, transparent: true, opacity: 0.34 });
+      const ringGeometry = new THREE.TorusGeometry(0.33, 0.012, 5, 18);
+      for (let i = 0; i < 18; i += 1) {
+        const ring = new THREE.Mesh(ringGeometry, material);
+        ring.position.set((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 4);
+        ring.rotation.set(Math.random() * 2, Math.random() * 2, Math.random() * 2);
+        const scale = 0.45 + Math.random() * 1.1;
+        ring.scale.setScalar(scale);
+        group.add(ring);
+      }
+      const resize = () => {
+        const rect = canvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        renderer.setSize(rect.width, rect.height, false);
+        camera.aspect = rect.width / rect.height;
+        camera.updateProjectionMatrix();
+      };
+      resize();
+      window.addEventListener('resize', resize, { passive: true });
+      let frameId = null;
+      let active = false;
+      const observer = new IntersectionObserver(([entry]) => { active = entry.isIntersecting; syncAnimation(); });
+      observer.observe(canvas);
+      const draw = () => {
+        frameId = null;
+        if (!active || document.hidden) return;
+        group.rotation.y += 0.0008;
+        group.rotation.x += 0.00025;
+        renderer.render(scene, camera);
+        frameId = window.requestAnimationFrame(draw);
+      };
+      const syncAnimation = () => {
+        if (active && !document.hidden && frameId === null) {
+          frameId = window.requestAnimationFrame(draw);
+        } else if ((!active || document.hidden) && frameId !== null) {
+          window.cancelAnimationFrame(frameId);
+          frameId = null;
+        }
+      };
+      document.addEventListener('visibilitychange', syncAnimation);
+    } catch (error) {
+      canvas.hidden = true;
+    }
+  })();
+</script>
 {% endblock %}

@@ -59,6 +59,47 @@ if not DEBUG:
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = "DENY"
 
+# Log production errors and tracebacks to stderr for the hosting platform.
+# The formatter omits request headers, bodies, settings, and environment values.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {
+        "require_debug_false": {"()": "django.utils.log.RequireDebugFalse"},
+    },
+    "formatters": {
+        "stderr": {
+            "format": "{asctime} {levelname} {name}: {message}",
+            "style": "{",
+        },
+    },
+    "handlers": {
+        "production_stderr": {
+            "class": "logging.StreamHandler",
+            "level": "ERROR",
+            "formatter": "stderr",
+            "filters": ["require_debug_false"],
+            "stream": "ext://sys.stderr",
+        },
+    },
+    "loggers": {
+        "django.request": {
+            "handlers": ["production_stderr"],
+            "level": "ERROR",
+            "propagate": False,
+        },
+        "django.server": {
+            "handlers": ["production_stderr"],
+            "level": "ERROR",
+            "propagate": False,
+        },
+    },
+    "root": {
+        "handlers": ["production_stderr"],
+        "level": "ERROR",
+    },
+}
+
 # ---------------------------------------------------------------------------
 # Applications
 # ---------------------------------------------------------------------------
